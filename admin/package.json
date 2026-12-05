@@ -1,0 +1,15 @@
+{
+  "name": "dastak-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../client/node_modules/vite/bin/vite.js --configLoader native --host 0.0.0.0 --port 5174 --strictPort",
+    "build": "node ../client/node_modules/vite/bin/vite.js build --configLoader native",
+    "preview": "node ../client/node_modules/vite/bin/vite.js preview --configLoader native --port 5174 --strictPort"
+  },
+  "dependencies": {
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  }
+}
