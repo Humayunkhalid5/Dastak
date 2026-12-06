@@ -20,6 +20,10 @@ const { io } = require('../../../client/node_modules/socket.io-client');
 const baseUrl = String(process.env.QA_API_URL || 'http://127.0.0.1:5000/api').replace(/\/$/, '');
 const runId = crypto.randomBytes(5).toString('hex');
 const marker = `QA-${runId}`;
+// People's names may only contain letters, so digits in the run id become letters.
+const nameMarker = `QA ${runId.replace(/\d/g, (digit) => 'abcdefghij'[digit])}`;
+// 1x1 PNG for logo and staff picture uploads (SVG uploads are refused).
+const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const results = [];
 const created = {};
 const sockets = [];
@@ -116,29 +120,37 @@ async function run() {
 
     const invalidEmail = await request('/auth/register', {
       method: 'POST',
-      body: { name: marker, email: 'invalid-email', password: 'ValidPass1!' },
+      body: { name: nameMarker, email: 'invalid-email', password: 'ValidPass1!' },
       expected: [400],
     });
     assert(/valid email/i.test(invalidEmail.data.message), 'invalid registration email rejected');
 
-    const simplePasswordEmail = `weak-${runId}@fleetos.local`;
-    const simplePassword = await request('/auth/register', {
-      method: 'POST',
-      body: { name: marker, email: simplePasswordEmail, password: 'weak' },
-      expected: [201],
-    });
-    assert(simplePassword.data.user.email === simplePasswordEmail, 'simple user-selected password is securely accepted');
-    await User.deleteOne({ email: simplePasswordEmail });
+    const simplePasswordEmail = `weak-${runId}@dastak.local`;
+    for (const weak of ['weak', '@123', 'admin@123', 'Password123!', 'Lahore@2024']) {
+      const rejected = await request('/auth/register', { method: 'POST', body: { name: nameMarker, email: simplePasswordEmail, password: weak }, expected: [400] });
+      assert(/password/i.test(rejected.data.message), `weak password "${weak}" rejected`);
+    }
+    for (const badName of ['@123', '<script>alert(1)</script>', '12345']) {
+      const rejected = await request('/auth/register', { method: 'POST', body: { name: badName, email: simplePasswordEmail, password: 'Monsoon-Kite-42' }, expected: [400] });
+      assert(/name/i.test(rejected.data.message), `invalid name "${badName}" rejected`);
+    }
+    for (const badEmail of ['user@123', 'a@b', '@123', 'a..b@x.com']) {
+      await request('/auth/register', { method: 'POST', body: { name: nameMarker, email: badEmail, password: 'Monsoon-Kite-42' }, expected: [400] });
+    }
+    pass('invalid emails rejected (user@123, a@b, @123, a..b@x.com)');
+    const injection = await request('/auth/login', { method: 'POST', body: { email: { $ne: null }, password: { $ne: null } }, expected: [400] });
+    assert(/not allowed/i.test(injection.data.message), 'NoSQL operator injection on sign-in rejected');
+    assert(!(await User.exists({ email: simplePasswordEmail })), 'no account created by rejected sign-ups');
 
     const missingFields = await request('/auth/register', { method: 'POST', body: {}, expected: [400] });
     assert(/required/i.test(missingFields.data.message), 'missing registration fields rejected');
 
-    created.customerEmail = `client-${runId}@fleetos.local`;
-    const customerPassword = 'WorkflowClient1!';
+    created.customerEmail = `client-${runId}@dastak.local`;
+    const customerPassword = 'Harbor-Lantern-73';
     const customerRegistration = await request('/auth/register', {
       method: 'POST',
       body: {
-        name: `${marker} Client`, email: created.customerEmail, password: customerPassword,
+        name: `${nameMarker} Client`, email: created.customerEmail, password: customerPassword,
         phone: '+92 300 1112233', address: 'Blue Area, Islamabad', city: 'Islamabad', role: 'customer',
       },
       expected: [201],
@@ -148,13 +160,13 @@ async function run() {
     assert(customerRegistration.data.user.role === 'customer' && Boolean(customerToken), 'customer registration and session');
 
     const duplicate = await request('/auth/register', {
-      method: 'POST', body: { name: marker, email: created.customerEmail, password: customerPassword }, expected: [409],
+      method: 'POST', body: { name: nameMarker, email: created.customerEmail, password: customerPassword }, expected: [409],
     });
     assert(/already exists/i.test(duplicate.data.message), 'duplicate account rejected');
 
     await request('/auth/login', { method: 'POST', body: { email: created.customerEmail, password: 'WrongPass1!' }, expected: [401] });
     pass('incorrect password rejected');
-    await request('/auth/login', { method: 'POST', body: { email: `missing-${runId}@fleetos.local`, password: customerPassword }, expected: [401] });
+    await request('/auth/login', { method: 'POST', body: { email: `missing-${runId}@dastak.local`, password: customerPassword }, expected: [401] });
     pass('non-existent login rejected');
 
     const customerLogin = await request('/auth/login', { method: 'POST', body: { email: created.customerEmail, password: customerPassword } });
@@ -162,28 +174,27 @@ async function run() {
 
     const profileUpdate = await request('/auth/profile', {
       method: 'PUT', token: customerToken,
-      body: { name: `${marker} Client Updated`, city: 'Islamabad', address: 'F-7, Islamabad' },
+      body: { name: `${nameMarker} Client Updated`, city: 'Islamabad', address: 'F-7, Islamabad' },
     });
     assert(profileUpdate.data.user.name.endsWith('Updated'), 'customer profile update persists');
 
-    created.companyEmail = `company-${runId}@fleetos.local`;
-    const companyPassword = 'WorkflowCompany1!';
+    created.companyEmail = `company-${runId}@dastak.local`;
+    const companyPassword = 'Saffron-Bridge-58';
     const missingDocuments = await request('/auth/register', {
       method: 'POST', expected: [400], body: {
-        ownerName: `${marker} Owner`, companyName: `${marker} Services`, email: created.companyEmail,
+        ownerName: `${nameMarker} Owner`, companyName: `${marker} Services`, email: created.companyEmail,
         password: companyPassword, city: 'Islamabad', businessCategory: 'digital-technology', role: 'company',
       },
     });
     assert(/logo and business license/i.test(missingDocuments.data.message), 'company documents required');
 
-    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#1B263B"/></svg>').toString('base64');
     const license = Buffer.from('%PDF-1.4\n% Dastak QA license\n').toString('base64');
     const companyRegistration = await request('/auth/register', {
       method: 'POST', expected: [201], body: {
-        ownerName: `${marker} Owner`, companyName: `${marker} Digital Services`, registrationNumber: `REG-${runId}`,
+        ownerName: `${nameMarker} Owner`, companyName: `${marker} Digital Services`, registrationNumber: `REG-${runId}`,
         email: created.companyEmail, password: companyPassword, phone: '+92 300 4445566',
         address: 'Blue Area, Islamabad', city: 'Islamabad', businessCategory: 'digital-technology', description: `${marker} digital technology company`, role: 'company',
-        logo: `data:image/svg+xml;base64,${svg}`,
+        logo: `data:image/png;base64,${PNG_1PX}`,
         businessLicense: { name: `${marker}-license.pdf`, data: `data:application/pdf;base64,${license}` },
       },
     });
@@ -222,7 +233,8 @@ async function run() {
     assert(
       configuredDashboard.data.company.workspace?.businessCategory === 'digital-technology'
         && configuredDashboard.data.company.workspace?.workforceLabel === 'Specialists'
-        && configuredDashboard.data.company.workspace?.modules?.tracking === false,
+        // Digital & IT offers on-site visits (CCTV, IT support), so live tracking is on.
+        && configuredDashboard.data.company.workspace?.modules?.tracking === true,
       'company workspace capabilities are read from MongoDB business category',
     );
 
@@ -249,7 +261,7 @@ async function run() {
 
     const technicianCreate = await request('/technicians', {
       method: 'POST', token: companyToken,
-      body: { name: `${marker} Technician`, role: 'Cloud Specialist', phone: '+92 300 7778899', email: `tech-${runId}@fleetos.local`, experienceYears: 4, status: 'Available', avatar: `data:image/svg+xml;base64,${svg}` },
+      body: { name: `${marker} Technician`, role: 'Cloud Specialist', phone: '+92 300 7778899', email: `tech-${runId}@dastak.local`, experienceYears: 4, status: 'Available', avatar: `data:image/png;base64,${PNG_1PX}` },
       expected: [201],
     });
     created.technicianId = technicianCreate.data.technician._id;
@@ -269,7 +281,7 @@ async function run() {
     const bookingBody = {
       companyId: created.companyId, serviceId: created.serviceId, scheduledAt: new Date(Date.now() + 86_400_000).toISOString(),
       location: 'F-7, Islamabad', materials: [{ name: `${marker} Router Kit`, quantity: 1, unitPrice: 3000 }],
-      paymentMethod: 'cash', idempotencyKey,
+      paymentMethod: 'cash', fulfillment: 'onsite', idempotencyKey,
     };
     const bookingCreatedEvent = nextSocketEvent(companySocket, 'booking:created');
     const bookingCreate = await request('/bookings', { method: 'POST', token: customerToken, body: bookingBody, expected: [201] });

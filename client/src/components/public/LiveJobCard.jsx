@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StatusBadge, Avatar } from '../ui';
 
-const JOB = { ref: 'FOS-2481', service: 'AC installation · 2 units', customer: 'Ayesha Karim', area: 'Gulberg III, Lahore', staff: 'Imran Ali', rating: '4.9', total: 'PKR 18,500' };
+const JOB = { ref: 'DST-2481', service: 'AC installation · 2 units', customer: 'Ayesha Karim', area: 'Gulberg III, Lahore', staff: 'Imran Ali', rating: '4.9', total: 'PKR 18,500' };
 
 // [status, icon, activity text, duration in 250 ms ticks]
 const STEPS = [

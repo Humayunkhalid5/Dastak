@@ -19,7 +19,27 @@ npm run dev
 
 After pulling these changes, run `npm install` once more (root, `client/` and `admin/` dependencies changed: animation libraries were removed and self-hosted fonts were added).
 
-No local `.env` changes are required. MongoDB must be available at `mongodb://127.0.0.1:27017/fleetos`; MongoDB Compass is a viewer and does not start the database service. The portal processes start only after `/api/health` reports that the API is ready.
+MongoDB must be running locally (MongoDB Community Server; Compass is only a viewer). The portal processes start only after `/api/health` reports that the API is ready.
+
+### Database setup (new developers and collaborators)
+
+The repository contains the database **structure**, never anyone's data or passwords:
+
+- `server/src/models/` defines every collection; `server/database/schema.json` is a readable copy generated from them (`npm --prefix server run db:schema`).
+- Your logins live only in your own `server/.env`, which git ignores.
+
+1. Copy `server/.env.example` to `server/.env`. Fill in `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`, and optionally `DEMO_CUSTOMER_PASSWORD` / `DEMO_COMPANY_PASSWORD`. Leave a password empty and a random one is generated into the ignored `server/.runtime/` folder.
+2. Create your own database (default `mongodb://127.0.0.1:27017/dastak`, change `MONGODB_URI` to use another):
+
+```powershell
+npm --prefix server run db:setup
+```
+
+This creates all 15 collections with their indexes, the 246-city Pakistan catalogue, demo businesses with services, staff and stock, your Super Admin, and the demo customer/company accounts. Add `-- --schema-only` for empty collections only. It is safe to re-run. (`npm run dev` also fills anything missing on startup.)
+
+3. Optional: copy `client/.env.example` to `client/.env.local` with the same demo values to get quick-fill buttons on the local sign-in page. They never appear in production builds.
+
+Coming from the old FleetOS setup with data in a local `fleetos` database? Run `npm --prefix server run db:migrate-fleetos` once. It copies `fleetos` into `dastak` (the old database is left unchanged as a backup) and renames the demo emails, slugs and booking references.
 
 For a production bundle and server contract checks:
 
@@ -35,18 +55,23 @@ Useful options and commands:
 | `SEED_CITY_CATALOGUE=false` | Skip the 990 generated city providers on startup (faster first boot) |
 | `npm run icons` | Rebuild the subset Material Symbols font after adding a new icon name (needs Python with `fonttools`) |
 | `npm --prefix client run lint` | Lint the client app |
+| `REDIS_URL=redis://localhost:6379` | Use Redis (`docker compose up -d redis`) for jobs, rate limits and Socket.IO; `npm run dev` then also starts the AI worker. Empty = everything runs in memory |
+| `npm --prefix server run queue:ping` | Send a test job and print the worker's reply |
+| `AI_ENABLED`, `GROQ_API_KEY`, `GEMINI_API_KEY` | AI kill switch and free-tier keys (see `server/.env.example` and `docs/ai-roadmap/`) |
+
+Deploying for free (Oracle Always Free VM + Vercel + Atlas M0): see [docs/DEPLOY_FREE.md](docs/DEPLOY_FREE.md).
 
 ## Development accounts
 
 | Portal | Email | Password |
 |---|---|---|
-| Customer | `customer@fleetos.local` | `FleetCustomer1!` |
-| Company | `company@fleetos.local` | `FleetCompany1!` |
-| Super Admin | Configured in MongoDB | Set with the one-time command below |
+| Customer | `DEMO_CUSTOMER_EMAIL` (default `customer@dastak.local`) | `DEMO_CUSTOMER_PASSWORD` in your `server/.env` |
+| Company | `DEMO_COMPANY_EMAIL` (default `company@dastak.local`) | `DEMO_COMPANY_PASSWORD` in your `server/.env` |
+| Super Admin | `SUPER_ADMIN_EMAIL` in your `server/.env` | `SUPER_ADMIN_PASSWORD` in your `server/.env` |
 
-In development, startup refreshes the passwords for these reserved demo accounts so they stay in sync with this table. This does not change passwords for other users or for production accounts.
+No password is written in the source code. Unset passwords are generated per developer into `server/.runtime/dev-credentials.json` (demo accounts) and `server/.runtime/dev-admin-password` (Super Admin). In development, startup refreshes the demo customer/company passwords from these values. This does not change passwords for other users or for production accounts.
 
-The Admin password is randomly generated and stored in the ignored `server/.runtime` directory. To rotate a lost development password, stop the app and run:
+If no Super Admin exists and `SUPER_ADMIN_*` is not set, the Admin password is randomly generated and stored in the ignored `server/.runtime` directory. To rotate a lost development password, stop the app and run:
 
 ```powershell
 npm --prefix server run reset:dev-admin
@@ -54,13 +79,13 @@ npm --prefix server run reset:dev-admin
 
 To set a chosen Super Admin identity without putting the password in source code, provide `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` only to the one-time `npm --prefix server run set-admin` command. The command stores a bcrypt hash in MongoDB, invalidates previous Admin sessions, and removes the generated development password file. The Admin can subsequently rotate email/password from **Security settings** in the separate Admin portal, or straight from the Admin sign-in screen with **Change password** (email + current password + new password). Both paths write the new bcrypt hash to the `users` collection in MongoDB and sign out every other Admin session.
 
-Every demo business also has its own owner login: `owner.<business-slug>@fleetos.local` with `FleetCompany1!`. For example:
+Every demo business also has its own owner login: `owner.<business-slug>@dastak.local` with your demo company password. For example:
 
 | Business | Email |
 |---|---|
-| Gaming store (Lahore) | `owner.lahore-game-zone@fleetos.local` |
-| Restaurant (Karachi) | `owner.karachi-spice-kitchen@fleetos.local` |
-| Salon (Karachi) | `owner.karachi-glow-salon-spa@fleetos.local` |
+| Gaming store (Lahore) | `owner.lahore-game-zone@dastak.local` |
+| Restaurant (Karachi) | `owner.karachi-spice-kitchen@dastak.local` |
+| Salon (Karachi) | `owner.karachi-glow-salon-spa@dastak.local` |
 
 Find any other slug with `GET /api/companies?industry=<category>&city=<city>`.
 
@@ -102,6 +127,8 @@ Related endpoints: `GET /api/business-categories` (types with business counts), 
 In development, startup gives every demo business a type, a matching catalogue and stock, and makes sure the ten largest cities have one business of every type. Businesses you register yourself are never changed by this.
 
 ## Google and LinkedIn sign-in
+
+Step-by-step setup for both free developer apps, what profile data is used, and the automated tests: [docs/SOCIAL_SIGN_IN.md](docs/SOCIAL_SIGN_IN.md).
 
 The Login and Register pages offer **Continue with Google** and **Continue with LinkedIn**. Each button turns on as soon as its credentials are present on the server; until then it stays visible but disabled.
 

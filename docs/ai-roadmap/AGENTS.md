@@ -5,7 +5,7 @@ Read this before changing code. These rules come from how the existing codebase 
 ## Repository layout
 
 ```text
-FleetOS/
+Dastak/
   admin/    Separate Super Admin React 19 + Vite app (port 5174). Single large App.jsx + ui.jsx.
   client/   Public site, customer portal and company workspace (React 19, Vite 8, Tailwind 3, React Router 7, port 5173)
   server/   Express 4 + Mongoose 8 + Socket.IO 4.8 API (CommonJS, port 5000)
@@ -23,8 +23,8 @@ Run everything with `npm run dev` from the root. Tests: `npm test` (Node's built
 4. **Every AI message is labelled.** Persist AI replies with `senderRole: 'ai'` and render an "AI assistant" badge. Never impersonate a named human.
 5. **Humans win.** If a company user sends a message in a conversation, the AI stops replying in that conversation (see the handoff state machine in `AI_CHAT_AGENT_SPEC.md`).
 6. **LLM calls never run inside the HTTP request that saved the customer message.** Enqueue a job (BullMQ) and return immediately. The worker emits the reply over Socket.IO.
-7. **One provider module.** All model calls go through `server/src/ai/llm/` (see `ARCHITECTURE.md`). No controller imports the Anthropic SDK directly.
-8. **No secrets in source.** API keys come from environment variables (`ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `REDIS_URL`). Add each new variable to `server/.env.example` and `server/.env.production.example`.
+7. **One provider module.** All model calls go through `server/src/ai/llm/` (see `ARCHITECTURE.md`). No controller calls a model provider (Groq, Gemini) directly.
+8. **No secrets in source.** API keys come from environment variables (`GROQ_API_KEY`, `GEMINI_API_KEY`, `REDIS_URL`). Add each new variable to `server/.env.example` and `server/.env.production.example`.
 9. **Feature flags.** Every AI feature is behind a per-company setting and a global kill switch (`AI_ENABLED=false` must turn all AI off without a deploy).
 10. **Log usage.** Every model call writes an `AiUsage` record (tokens, cost, latency, company, feature). Unmetered AI is a billing and abuse risk.
 

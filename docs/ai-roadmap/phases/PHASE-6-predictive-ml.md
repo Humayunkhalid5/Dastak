@@ -34,3 +34,24 @@
 ## Acceptance
 
 - Each shipped model has an offline report, a shadow-mode report, an A/B result and a fallback path.
+
+## Status (2026-12-06): data foundation and first models built (Node, no Python service)
+
+Everything runs inside the existing Node server for free; a separate Python service is only worth it later for heavier models.
+
+| Item | State |
+|---|---|
+| Labels | `Booking.outcome` is filled automatically on every status change: ETA given, learned ETA (shadow), distance, dispatched / en route / arrived / started / completed times, actual travel and job minutes, whether Smart Dispatch's pick was used, no-show flag and no-show risk at booking time. |
+| Export | `npm run export:analytics -- --days 90` writes NDJSON with names, contacts, addresses and free text removed, IDs salted-hashed, coordinates rounded (`server/exports/`, git-ignored). |
+| 6.1 ETA | `server/src/ml/eta.js`: least-squares line + rush-hour factor + per-city factor, shrunk toward `distance * 3.5 + 5`. |
+| 6.2 Duration | `server/src/ml/duration.js`: per-service median per company, per-technician speed factor, shrunk toward `Service.durationMinutes`. |
+| 6.4 Demand | Weighted same-weekday average of the last 4 weeks, summer uplift for cooling services. |
+| 6.5 Reorder | From materials used on jobs, lead time and reorder level: quantity, order-by date, cost. |
+| 6.6 No-show risk | Rule-based score (first booking, cancel history, lead time, late slot, large cash job). Stored at booking time so a learned model can be evaluated later. |
+| 6.8 Review themes | Keyword rules in English and Roman Urdu; optional LLM batch tagging (`/api/insights?themes=ai`). |
+| Process | `npm run ml:train` / nightly at 03:00 PKT: time-split offline report (MAE vs heuristic); a model is activated only if it beats the heuristic and has `ML_MIN_SAMPLES` jobs. `ML_MODE=shadow` (default) stores predictions without showing them; switch to `live` after reviewing shadow results. |
+| UI | Company Analytics > Forecast and suggestions; Copilot tool `get_forecast`. |
+| 6.3, 6.7, 6.9, 6.10 | Not built: they need real outcome data first. |
+
+Tests: `server/test/phase6.test.js` (11 tests, including a synthetic-data check that the learned ETA beats the heuristic).
+

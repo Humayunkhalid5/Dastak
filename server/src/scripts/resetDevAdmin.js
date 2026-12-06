@@ -9,7 +9,7 @@ const User = require('../models/User');
 async function reset() {
   if (process.env.NODE_ENV === 'production') throw new Error('The development Admin reset is disabled in production');
   const connection = await connectDB();
-  const password = `Fleet-${crypto.randomBytes(8).toString('base64url')}!7a`;
+  const password = `Dastak-${crypto.randomBytes(8).toString('base64url')}!7a`;
   const admin = await User.findOneAndUpdate(
     { role: 'super-admin' },
     {

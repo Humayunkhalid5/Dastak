@@ -41,20 +41,21 @@ Rule of thumb: start each with a heuristic, collect labelled outcomes for 3–6 
 
 ## 4. Choosing the LLM
 
-- Default: **Claude Opus 5.5 (`claude-opus-5-5`)** through the official Node SDK, with `output_config.effort: 'low'` for customer chat replies and higher effort for Copilot analysis where it measurably helps.
-- Cheaper tiers exist (`claude-sonnet-5-5`, `claude-haiku-5-5`). Moving a feature to one of them is a cost decision for you to make after the eval shows quality holds; the provider interface makes it a config change (`AI_CHAT_MODEL`).
-- Use the server-side refusal fallback option so a declined request is retried on a fallback model; if it still fails, hand off to a human.
-- Use prompt caching (stable system prompt + tools + company profile).
+- **Project rule: free tools only.** Default: an open model on the **Groq free tier** (pick the current best tool-calling model from Groq's model list) for customer chat and Copilot.
+- **Gemini free tier** as a fallback for non-customer text (drafts, evals), because its free tier may use prompts to improve Google products. Tests and the PR eval suite use a scripted fake provider, so they need no model at all. Ollama and other self-hosted models are not used.
+- Free tiers are rate-limited: on a 429, retry inside the grace window, then send the away message or hand off to a human.
+- Keep the system prompt + tools + company profile stable so providers that cache prefixes can reuse them.
+- Paid models (Claude, Gemini paid, Groq paid) are an upgrade path only: the provider interface makes it a config change (`AI_PROVIDER`, `AI_CHAT_MODEL`) once evals and the budget justify it.
 - Keep a second provider adapter possible (the `llm/` interface) for resilience, but don't run two in production until you need to.
 - Check current model names and prices in the provider's docs before implementing; they change every few months.
 
 ## 5. Embeddings
 
-- Anthropic doesn't offer an embeddings model; use **Voyage AI** (owned by MongoDB, recommended by Anthropic), preferably a multilingual model because customers write English, Urdu script and Roman Urdu.
-- Easiest path: **MongoDB Atlas automated embedding** in Vector Search (Atlas generates and updates Voyage embeddings for a text field). Alternative: call the embedding API yourself and store vectors.
+- Free and private: **`multilingual-e5-small`** run locally with Transformers.js in the worker. Multilingual matters because customers write English, Urdu script and Roman Urdu.
+- Store vectors yourself and search with MongoDB Atlas M0 `$vectorSearch`. Paid upgrade path: Voyage or Gemini embeddings.
 - Test Roman Urdu retrieval specifically ("AC thanda nahi kar raha" should find "AC service / gas refill"). If weak, add keyword search (hybrid) and a synonym list per category.
 
 ## 6. Speech and images (later)
 
 - Voice notes are common in Pakistan: transcribe with a speech-to-text API that supports Urdu, then reuse the same agent.
-- Photos ("is this part available?", "my AC is leaking like this"): current Claude models accept images; useful for triage in Phase 6, behind its own guardrails.
+- Photos ("is this part available?", "my AC is leaking like this"): current multimodal models (e.g. Gemini, some Groq-hosted models) accept images; useful for triage in Phase 6, behind its own guardrails.

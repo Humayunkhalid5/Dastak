@@ -56,9 +56,9 @@ Single process, single database, no cache, no queue. Production on Vercel runs t
         └──────┬───────────────┬────────────────┘
                ▼               ▼
         LLM provider      Embedding provider        Object storage (S3/R2/Cloudinary)
-        (Claude API)      (Voyage via Atlas          for logos, licences, knowledge files
-                           automated embedding,
-                           or direct API)
+        (Groq free;       (local e5 model via        for logos, licences, knowledge files
+         Gemini            Transformers.js,           (R2 free tier or VM disk)
+         fallback)         free)
 
   Cross-cutting: OpenTelemetry traces → backend (Grafana/Honeycomb/Datadog), Sentry errors,
   eval runner in CI, feature flags, audit log, per-company quotas.
@@ -83,11 +83,12 @@ server/src/
     config.js                 // env + feature flags + defaults (model ids, limits)
     llm/
       index.js                // provider interface: generate({system, messages, tools, ...})
-      anthropicProvider.js    // @anthropic-ai/sdk implementation
+      groqProvider.js         // Groq free tier (OpenAI-compatible HTTP)
+      geminiProvider.js       // fallback
       fakeProvider.js         // scripted responses for tests
     embeddings/
       index.js                // embed(texts, {inputType}) interface
-      voyageProvider.js
+      localE5Provider.js      // multilingual-e5-small via Transformers.js
     chatAgent/
       availability.js         // is a human available? (presence + hours + manual status)
       handoff.js              // conversation state machine (pure functions)

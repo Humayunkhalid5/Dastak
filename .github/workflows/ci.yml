@@ -1,0 +1,94 @@
+# Free on GitHub Actions (public repos unlimited; private repos 2,000 min/month).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      AI_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - name: Unit and API tests (memory queue)
+        run: npm test
+        working-directory: server
+      - name: AI chat eval gate (fake model, must pass every case)
+        run: npm run eval:chat
+        working-directory: server
+      - name: Dependency audit (fails on critical)
+        run: npm audit --omit=dev --audit-level=critical
+        working-directory: server
+      - name: Queue round trip through Redis + BullMQ
+        working-directory: server
+        env:
+          REDIS_URL: redis://127.0.0.1:6379
+          QUEUE_INLINE_WORKER: 'true'
+        run: |
+          node -e "
+            const q = require('./src/queues');
+            require('./src/workers/processors').registerAll();
+            q.startWorkers();
+            q.enqueue('ai', 'system.ping', { ci: true })
+              .then(({ id }) => q.waitForJob(id, 20000))
+              .then((r) => { console.log('worker replied', r); return q.closeQueues(); })
+              .then(() => require('./src/config/redis').closeRedis())
+              .then(() => process.exit(0))
+              .catch((e) => { console.error(e); process.exit(1); });
+          "
+
+  frontend:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            admin/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: client
+      - run: npm ci --no-audit --no-fund
+        working-directory: admin
+      - run: npm run lint
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+      - run: npm run build
+        working-directory: admin
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --config /repo/.gitleaks.toml --redact --no-banner

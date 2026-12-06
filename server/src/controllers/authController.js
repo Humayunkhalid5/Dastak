@@ -7,11 +7,11 @@ const City = require('../models/City');
 const { hasBusinessCategory } = require('../config/companyWorkspace');
 const { getJwtSecret } = require('../config/security');
 const { pick, slugify } = require('../utils/http');
-const { validateLogo, validateBusinessLicense } = require('../utils/uploads');
+const { validateLogo, validateBusinessLicense, validateAvatar } = require('../utils/uploads');
+const { storeUpload } = require('../utils/storage');
 const { broadcastPlatform } = require('../socket');
 const { coverImageFor } = require('../data/coverImages');
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const { passwordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName } = require('../utils/credentials');
 
 function publicUser(user) {
   const data = user.toJSON ? user.toJSON() : { ...user };
@@ -71,6 +71,28 @@ function oauthConfig(provider, req) {
   return null;
 }
 
+// Provider picture URLs can expire (LinkedIn's do after a few weeks), so keep
+// a copy as a data URL, the same way uploaded avatars are stored. Falls back to
+// the URL when the download fails or the image is unexpectedly large.
+async function pictureForProfile(url) {
+  if (!/^https:\/\//.test(String(url || ''))) return '';
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const type = String(response.headers.get('content-type') || '').split(';')[0];
+    if (!response.ok || !/^image\/(png|jpe?g|webp|gif)$/.test(type)) return url;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > 400 * 1024) return url;
+    return `data:${type};base64,${bytes.toString('base64')}`;
+  } catch {
+    return url;
+  }
+}
+
+function nameFromProfile(profile, email) {
+  const full = [profile.given_name, profile.family_name].filter(Boolean).join(' ');
+  return String(profile.name || full || email.split('@')[0]).trim().slice(0, 100);
+}
+
 function oauthFailure(res, message) {
   return res.redirect(`${clientOrigin()}/login?oauth_error=${encodeURIComponent(message)}`);
 }
@@ -92,8 +114,11 @@ function hasVerifiedEmail(profile) {
 }
 
 /** Where a successful social sign-in lands, by account role. */
-function oauthLanding(user, provider) {
+function oauthLanding(user, provider, isNewAccount = false) {
   if (user.role === 'company') return `${clientOrigin()}/company/dashboard?oauth=${provider}`;
+  // A brand-new social account has a name, email and picture but no phone,
+  // city or address, which bookings need. Send it to finish the profile first.
+  if (isNewAccount) return `${clientOrigin()}/customer/profile?oauth=${provider}&complete=1`;
   return `${clientOrigin()}/customer/companies?oauth=${provider}`;
 }
 
@@ -118,8 +143,16 @@ exports.register = async (req, res) => {
   const { name, ownerName, email, password, phone, address, city, role = 'customer', companyName, registrationNumber, businessCategory, description } = req.body;
   if (!['customer', 'company'].includes(role)) return res.status(400).json({ message: 'Only customer and company accounts can register publicly' });
   if (!email || !password || !(name || ownerName)) return res.status(400).json({ message: 'Name, email and password are required' });
-  if (!emailPattern.test(String(email).trim())) return res.status(400).json({ message: 'Enter a valid email address' });
-  if (await User.exists({ email: String(email).toLowerCase().trim() })) return res.status(409).json({ message: 'An account with this email already exists' });
+  const cleanEmail = normalizeEmail(email);
+  if (!cleanEmail) return res.status(400).json({ message: 'Enter a valid email address, like name@example.com' });
+  const personName = name || ownerName;
+  const problem = personNameProblem(personName, role === 'company' ? 'Owner name' : 'Name')
+    || (role === 'company' ? businessNameProblem(companyName, 'Company name') : null)
+    || phoneProblem(phone)
+    || ([address, city, description, registrationNumber].some((value) => value !== undefined && value !== null && typeof value !== 'string') ? 'Some fields have an invalid format' : null)
+    || passwordProblem(password, { email: cleanEmail, name: personName });
+  if (problem) return res.status(400).json({ message: problem });
+  if (await User.exists({ email: cleanEmail })) return res.status(409).json({ message: 'An account with this email already exists' });
 
   let logo = null;
   let businessLicense = null;
@@ -137,8 +170,8 @@ exports.register = async (req, res) => {
 
   const hashed = await hashPassword(password);
   const user = await User.create({
-    name: name || ownerName,
-    email,
+    name: cleanName(personName),
+    email: cleanEmail,
     password: hashed,
     phone: phone || '',
     address: address || '',
@@ -151,18 +184,18 @@ exports.register = async (req, res) => {
     if (await Company.exists({ slug })) slug = `${slug}-${String(user._id).slice(-6)}`;
     try {
       const company = await Company.create({
-        name: companyName,
+        name: cleanName(companyName),
         slug,
         owner: user._id,
         registrationNumber: registrationNumber || '',
-        email,
+        email: cleanEmail,
         phone: phone || '',
         location: address || '',
         city: req.body.city,
         province: selectedCity.province,
         description: String(description || '').trim(),
         businessCategory,
-        logo: logo.data,
+        logo: await storeUpload(logo, 'logos'),
         heroImage: coverImageFor(businessCategory, slug, companyName),
         businessLicense: {
           name: String(req.body.businessLicense.name || 'business-license').slice(0, 180),
@@ -223,7 +256,7 @@ exports.finishOAuth = async (req, res) => {
   if (!config?.clientId || !config?.clientSecret) return oauthFailure(res, 'OAuth provider is not configured');
   try {
     if (req.query.error) return oauthFailure(res, 'Sign-in was cancelled');
-    const state = jwt.verify(String(req.query.state || ''), getJwtSecret());
+    const state = jwt.verify(String(req.query.state || ''), getJwtSecret(), { algorithms: ['HS256'] });
     if (state.provider !== provider || state.nonce !== cookieValue(req, 'dastak_oauth_state')) return oauthFailure(res, 'OAuth session expired');
     const tokenBody = new URLSearchParams({
       grant_type: 'authorization_code',
@@ -243,25 +276,26 @@ exports.finishOAuth = async (req, res) => {
     let user = await User.findOne({ [config.idField]: String(profile.sub) }).populate('company')
       || await User.findOne({ email }).populate('company');
     if (user?.role === 'super-admin') return oauthFailure(res, 'Super Admin accounts sign in through the Admin console');
+    const isNewAccount = !user;
     if (!user) {
       user = await User.create({
-        name: profile.name || profile.given_name || email.split('@')[0],
+        name: nameFromProfile(profile, email),
         email,
         password: await hashPassword(crypto.randomBytes(32).toString('base64url')),
         role: 'customer',
-        avatar: profile.picture || '',
+        avatar: await pictureForProfile(profile.picture),
         [config.idField]: String(profile.sub),
       });
     } else {
       if (user.status !== 'active') return oauthFailure(res, 'This account is suspended');
       user[config.idField] = String(profile.sub);
-      if (!user.avatar && profile.picture) user.avatar = profile.picture;
+      if ((!user.avatar || /^https:\/\/media\.licdn\.com\//.test(user.avatar)) && profile.picture) user.avatar = await pictureForProfile(profile.picture);
       user.lastLoginAt = new Date();
       await user.save();
     }
     issueSession(res, user);
     res.append('Set-Cookie', 'dastak_oauth_state=; HttpOnly; Path=/api/auth/oauth; SameSite=Lax; Max-Age=0');
-    return res.redirect(oauthLanding(user, provider));
+    return res.redirect(oauthLanding(user, provider, isNewAccount));
   } catch (error) {
     console.error(`OAuth ${provider} callback failed: ${error.message}`);
     return oauthFailure(res, 'Unable to complete social sign-in');
@@ -276,7 +310,15 @@ exports.logout = async (req, res) => {
 exports.getCurrentUser = async (req, res) => res.json({ user: publicUser(req.user) });
 
 exports.updateProfile = async (req, res) => {
-  const updates = pick(req.body, ['name', 'phone', 'address', 'city', 'avatar', 'plan']);
+  // "plan" is set by Dastak, never by the account holder.
+  const updates = pick(req.body, ['name', 'phone', 'address', 'city', 'avatar']);
+  if (Object.values(updates).some((value) => value !== undefined && typeof value !== 'string')) return res.status(400).json({ message: 'Some fields have an invalid format' });
+  const problem = (updates.name !== undefined ? personNameProblem(updates.name) : null) || phoneProblem(updates.phone)
+    || (updates.address && updates.address.length > 300 ? 'Address must be at most 300 characters' : null)
+    || (updates.city && updates.city.length > 80 ? 'City must be at most 80 characters' : null);
+  if (problem) return res.status(400).json({ message: problem });
+  if (updates.name !== undefined) updates.name = cleanName(updates.name);
+  if (updates.avatar) updates.avatar = validateAvatar(updates.avatar).data; // images only, size-limited
   Object.assign(req.user, updates);
   await req.user.save();
   return res.json({ user: publicUser(req.user) });
@@ -285,6 +327,9 @@ exports.updateProfile = async (req, res) => {
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   if (!String(newPassword || '').length) return res.status(400).json({ message: 'Enter a new password' });
+  const weak = passwordProblem(newPassword, { email: req.user.email, name: req.user.name });
+  if (weak) return res.status(400).json({ message: weak });
+  if (String(newPassword) === String(currentPassword)) return res.status(400).json({ message: 'Choose a password different from the current one' });
   const user = await User.findById(req.user._id).select('+password');
   if (!(await verifyPassword(String(currentPassword || ''), user.password))) return res.status(400).json({ message: 'Current password is incorrect' });
   user.password = await hashPassword(newPassword);
@@ -310,4 +355,4 @@ exports.authenticateCredentials = authenticateCredentials;
 exports.issueSession = issueSession;
 exports.clearSession = clearSession;
 exports.publicUser = publicUser;
-exports.oauthHelpers = { oauthConfig, configuredProviders, hasVerifiedEmail, oauthLanding };
+exports.oauthHelpers = { oauthConfig, configuredProviders, hasVerifiedEmail, oauthLanding, nameFromProfile };

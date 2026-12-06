@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import Logo from '../ui/Logo';
 import ThemeToggle from '../common/ThemeToggle';
+import LanguageToggle from '../common/LanguageToggle';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../constants';
 
 const links = [
-  ['/#how-it-works', 'How it works'],
-  ['/company/register', 'For companies'],
-  [ROUTES.about, 'About'],
-  [ROUTES.contact, 'Contact'],
+  ['/#how-it-works', 'nav.howItWorks'],
+  ['/company/register', 'nav.forCompanies'],
+  [ROUTES.about, 'nav.about'],
+  [ROUTES.contact, 'nav.contact'],
 ];
 
 function SiteHeader() {
   const { user } = useAuth() || {};
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -33,18 +36,19 @@ function SiteHeader() {
         <Link to="/" aria-label="Dastak home" className="shrink-0"><Logo size={26} /></Link>
         <nav className="hidden flex-1 items-center gap-1 md:flex" aria-label="Main">
           {links.map(([to, label]) => (to.includes('#')
-            ? <Link key={to} to={to} className="nav-pill">{label}</Link>
-            : <NavLink key={to} to={to} className="nav-pill">{label}</NavLink>
+            ? <Link key={to} to={to} className="nav-pill">{t(label)}</Link>
+            : <NavLink key={to} to={to} className="nav-pill">{t(label)}</NavLink>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1.5">
+          <LanguageToggle />
           <ThemeToggle />
           {user?.role === 'customer' ? (
-            <Link to={ROUTES.companies} className="btn btn-primary hidden sm:inline-flex">Open my portal</Link>
+            <Link to={ROUTES.companies} className="btn btn-primary hidden sm:inline-flex">{t('nav.openPortal')}</Link>
           ) : (
             <>
-              <Link to={ROUTES.login} className="btn btn-ghost hidden sm:inline-flex">Sign in</Link>
-              <Link to={ROUTES.register} className="btn btn-primary hidden sm:inline-flex">Get started</Link>
+              <Link to={ROUTES.login} className="btn btn-ghost hidden sm:inline-flex">{t('nav.signIn')}</Link>
+              <Link to={ROUTES.register} className="btn btn-primary hidden sm:inline-flex">{t('nav.getStarted')}</Link>
             </>
           )}
           <button type="button" className="btn btn-ghost btn-icon md:hidden" aria-expanded={open} aria-label="Menu" onClick={() => setOpen((value) => !value)}>
@@ -55,11 +59,11 @@ function SiteHeader() {
       {open && (
         <div className="border-t border-line px-4 pb-5 pt-3 md:hidden animate-fade-in">
           <nav className="grid gap-1" aria-label="Mobile">
-            {links.map(([to, label]) => <Link key={to} to={to} className="rounded-xl px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-sunken">{label}</Link>)}
+            {links.map(([to, label]) => <Link key={to} to={to} className="rounded-xl px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-sunken">{t(label)}</Link>)}
           </nav>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link to={ROUTES.login} className="btn btn-secondary">Sign in</Link>
-            <Link to={ROUTES.register} className="btn btn-primary">Get started</Link>
+            <Link to={ROUTES.login} className="btn btn-secondary">{t('nav.signIn')}</Link>
+            <Link to={ROUTES.register} className="btn btn-primary">{t('nav.getStarted')}</Link>
           </div>
         </div>
       )}

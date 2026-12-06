@@ -94,6 +94,7 @@ function PublicPortal() {
           <Route path="/company/register" element={<Public.CompanyRegister />} />
           <Route path="/about" element={<Public.About />} />
           <Route path="/contact" element={<Public.Contact />} />
+          <Route path="/join/:token" element={<Public.JoinTeam />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
@@ -149,6 +150,8 @@ function CompanyPortal() {
               <Route path="/company/services" element={<Company.Services />} />
               <Route path="/company/customers" element={<Company.Customers />} />
               <Route path="/company/chat" element={<Company.Chat />} />
+              <Route path="/company/ai" element={<Company.Assistant />} />
+              <Route path="/company/team" element={<Company.Team />} />
               <Route path="/company/reviews" element={<Company.Reviews />} />
               <Route path="/company/analytics" element={<Company.Analytics />} />
               <Route path="/company/details" element={<Company.Profile />} />

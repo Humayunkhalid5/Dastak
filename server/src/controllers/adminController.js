@@ -11,8 +11,7 @@ const { authenticateCredentials, issueSession, clearSession, publicUser } = requ
 const { sendCompanyDecisionEmail } = require('../utils/mailer');
 const { broadcastPlatform, broadcastMarketplace } = require('../socket');
 const { recentMonths } = require('../utils/months');
-// Admin passwords: 8+ characters with at least one letter and one number.
-const strongPassword = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+const { passwordProblem, normalizeEmail } = require('../utils/credentials');
 
 function companyClientVisible(company) {
   return company?.approvalStatus === 'approved'
@@ -40,7 +39,8 @@ exports.adminLogin = async (req, res) => {
 exports.adminChangePassword = async (req, res) => {
   const { email, currentPassword, newPassword } = req.body || {};
   if (!email || !currentPassword || !newPassword) return res.status(400).json({ message: 'Email, current password and new password are required' });
-  if (!strongPassword.test(String(newPassword))) return res.status(400).json({ message: 'New password must be at least 8 characters and include a letter and a number' });
+  const weak = passwordProblem(String(newPassword), { email });
+  if (weak) return res.status(400).json({ message: weak });
   if (String(newPassword) === String(currentPassword)) return res.status(400).json({ message: 'Choose a password different from the current one' });
   const user = await authenticateCredentials(email, currentPassword);
   if (!user || user.role !== 'super-admin') return res.status(401).json({ message: 'Email or current password is incorrect' });
@@ -147,12 +147,14 @@ exports.setCompanyStatus = async (req, res) => {
     { new: true }
   );
   if (!company) return res.status(409).json({ message: 'Company was updated elsewhere; refresh and try again' });
-  await User.updateOne(
-    { company: company._id, role: 'company' },
-    // Approval keeps the owner's current session so their waiting screen opens
-    // the workspace immediately; rejection/suspension revokes every session.
-    status === 'approved' ? { status: 'active' } : { status: 'suspended', $inc: { sessionVersion: 1 } },
-  );
+  // Approval re-activates the owner and keeps their current session so their
+  // waiting screen opens the workspace immediately (team members the owner
+  // deactivated stay deactivated); rejection/suspension locks out the whole team.
+  if (status === 'approved') {
+    await User.updateOne(company.owner ? { _id: company.owner } : { company: company._id, role: 'company' }, { status: 'active' });
+  } else {
+    await User.updateMany({ company: company._id, role: 'company' }, { status: 'suspended', $inc: { sessionVersion: 1 } });
+  }
   const email = await sendCompanyDecisionEmail(company, status).catch((error) => ({ delivered: false, reason: error.message }));
   broadcastMarketplace('company-status', company._id);
   return res.json({ company, email });
@@ -174,9 +176,10 @@ exports.setUserStatus = async (req, res) => {
 // existing session for that account is signed out.
 exports.setUserPassword = async (req, res) => {
   const password = String(req.body.password || '');
-  if (password.length < 8) return res.status(400).json({ message: 'Use at least 8 characters for the new password' });
   const user = await User.findOne({ _id: req.params.id, role: { $ne: 'super-admin' } }).select('+password');
   if (!user) return res.status(404).json({ message: 'User not found' });
+  const weak = passwordProblem(password, { email: user.email, name: user.name });
+  if (weak) return res.status(400).json({ message: weak });
   user.password = await hashPassword(password);
   user.sessionVersion += 1;
   await user.save();
@@ -229,8 +232,8 @@ exports.updateAdminProfile = async (req, res) => {
   const admin = await User.findById(req.user._id).select('+password');
   if (!admin) return res.status(404).json({ message: 'Super Admin account not found' });
 
-  const requestedEmail = String(req.body.email || admin.email).toLowerCase().trim();
-  if (!/^\S+@\S+\.\S+$/.test(requestedEmail)) return res.status(400).json({ message: 'Enter a valid Admin email address' });
+  const requestedEmail = normalizeEmail(String(req.body.email || admin.email));
+  if (!requestedEmail) return res.status(400).json({ message: 'Enter a valid Admin email address' });
   if (requestedEmail !== admin.email && await User.exists({ email: requestedEmail, _id: { $ne: admin._id } })) {
     return res.status(409).json({ message: 'That email address is already in use' });
   }
@@ -238,7 +241,8 @@ exports.updateAdminProfile = async (req, res) => {
   const wantsPasswordChange = Boolean(req.body.currentPassword || req.body.newPassword);
   if (wantsPasswordChange) {
     if (!req.body.currentPassword || !req.body.newPassword) return res.status(400).json({ message: 'Both current and new password are required' });
-    if (!strongPassword.test(String(req.body.newPassword))) return res.status(400).json({ message: 'New password must be at least 8 characters and include a letter and a number' });
+    const weak = passwordProblem(String(req.body.newPassword), { email: admin.email, name: admin.name });
+    if (weak) return res.status(400).json({ message: weak });
     if (!(await verifyPassword(req.body.currentPassword, admin.password))) return res.status(400).json({ message: 'Current password is incorrect' });
     admin.password = await hashPassword(req.body.newPassword);
   }

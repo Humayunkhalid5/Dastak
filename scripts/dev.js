@@ -146,8 +146,22 @@ function shutdown(code = 0) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
+// The background worker only runs as its own process when Redis is configured
+// (REDIS_URL in the environment or server/.env). Without Redis, the API runs
+// jobs itself.
+function redisConfigured() {
+  if (process.env.REDIS_URL) return true;
+  try {
+    const envFile = require('fs').readFileSync(path.join(root, 'server', '.env'), 'utf8');
+    return /^\s*REDIS_URL\s*=\s*\S+/m.test(envFile);
+  } catch {
+    return false;
+  }
+}
+
 clearStaleDevPorts();
 run('api', path.join(root, 'server'), ['run', 'dev']);
+if (redisConfigured()) run('worker', path.join(root, 'server'), ['run', 'dev:worker']);
 waitForApi()
   .then(() => {
     run('portal', path.join(root, 'client'), ['run', 'dev']);

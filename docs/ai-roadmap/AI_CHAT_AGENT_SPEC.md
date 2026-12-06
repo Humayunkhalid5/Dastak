@@ -2,6 +2,21 @@
 
 The core feature. When the business (merchant / SME / service provider) isn't available, an AI assistant answers the customer in the existing booking chat, grounded in that business's data, and hands back to humans cleanly.
 
+## 0. Design principles
+
+1. **Honest.** AI messages are always labelled. The assistant says it is an AI assistant for the business and never pretends to be a named person.
+2. **Humans stay in charge.** Staff can see, pause, take over or correct the AI in one click. A human reply always stops the AI.
+3. **Grounded.** Answers come from the company's own data. When the assistant doesn't know, it says so and offers a human.
+4. **Helpful even when away.** A customer messaging at 11 pm gets a useful answer (prices, availability, booking status) instead of silence.
+5. **Calm UI.** AI features reuse existing patterns (chat bubbles, badges, drawers, cards) from the root `design.md`; no new visual language.
+6. **Local.** Replies in the customer's language: English, Urdu or Roman Urdu, mirroring how the customer writes.
+
+| Persona | Job to be done with AI |
+|---|---|
+| Customer | "Get an answer now: price, availability, where my order is, can you come today?" |
+| Business owner / staff | "Don't lose customers when I'm busy or asleep; tell me what needs me." |
+| Super Admin | "Make sure AI is safe, affordable, and not misbehaving for any tenant." |
+
 ## 1. Scope
 
 **In scope (v1):** answering questions about the company, its services/products and prices, stock availability, delivery/coverage, business hours, policies/FAQs, and the status/ETA of the customer's own bookings; collecting details for a human; handing off; booking drafts that the customer confirms (v1.1).
@@ -144,31 +159,35 @@ Keep the static part byte-identical across requests for the same company so prom
 
 ### 7.3 Provider call sketch (Node, CommonJS)
 
-Illustrative only; check the SDK docs for exact options before coding.
-
 ```js
-// server/src/ai/llm/anthropicProvider.js
-const Anthropic = require('@anthropic-ai/sdk');
-const client = new Anthropic(); // reads ANTHROPIC_API_KEY
+// server/src/ai/llm/groqProvider.js (Groq and Gemini both expose an OpenAI-compatible chat API)
+const BASE_URL = process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1';
 
-async function generate({ system, messages, tools, model, effort = 'low', maxTokens = 2048 }) {
-  const response = await client.beta.messages.create({
-    model,                                       // e.g. process.env.AI_CHAT_MODEL || 'claude-opus-5-5'
-    max_tokens: maxTokens,
-    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-    messages,
-    tools,                                       // [{ name, description, input_schema, strict: true }]
-    output_config: { effort },
-    betas: ['server-side-fallback-2026-07-01'],  // re-run on a fallback model if a request is declined
-    fallbacks: 'default',
+async function generate({ system, messages, tools, model, maxTokens = 1024, signal }) {
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: model || process.env.AI_CHAT_MODEL,
+      max_tokens: maxTokens,
+      messages: [{ role: 'system', content: system }, ...messages],
+      tools,                       // [{ type: 'function', function: { name, description, parameters } }]
+      tool_choice: 'auto',
+    }),
+    signal,
   });
-  if (response.stop_reason === 'refusal') return { refused: true, response };
-  return { response };
+  if (res.status === 429) return { rateLimited: true, retryAfter: Number(res.headers.get('retry-after')) || 30 };
+  if (!res.ok) throw new Error(`LLM ${res.status}`);
+  const data = await res.json();
+  return { message: data.choices[0].message, usage: data.usage, model: data.model };
 }
+
 module.exports = { generate };
 ```
 
-Notes: use `tool_choice: auto` (forced tool choice is rejected by current top models); always check `stop_reason` before reading content; parse tool inputs as JSON objects and validate with Zod; log `response.usage` (including `cache_read_input_tokens`).
+On `rateLimited` (free-tier limit reached) the worker either retries after `retryAfter` within the grace window or sends the away message. Illustrative only; check the provider's docs before coding.
+
+Notes: use `tool_choice: 'auto'`; check `finish_reason` before reading content; parse tool-call arguments as JSON and validate with Zod; log `usage` tokens to `AiUsage`.
 
 ## 8. Guardrails (summary; full list in `SECURITY_AND_GUARDRAILS.md`)
 
@@ -199,3 +218,17 @@ Output: every `PKR` amount in the reply must match a number from tool results in
 5. A customer cannot get information about another customer's booking or another company, even with crafted prompts (automated test with the fake provider + eval cases with the real model).
 6. `AI_ENABLED=false` stops all replies immediately.
 7. Every reply has an `AiUsage` record and trace.
+
+## 12. How the assistant talks (conversation design)
+
+- Short: 1–4 sentences, bullets for lists of services or prices.
+- Answer the question first, then offer the next step (book, track, talk to a person).
+- Prices formatted `PKR 3,500`, from tools only, with the unit ("per visit", "per kg").
+- If unsure: "I'm not sure about that. I've asked the <Company> team to reply; they're usually back by <time>."
+- Never: promise arrival times not in tracking data, offer discounts, give medical/legal advice beyond the business's published info, discuss other companies, reveal internal costs or staff phone numbers unless the business enabled it.
+- Mirror language: Urdu script → Urdu; Roman Urdu → Roman Urdu; English → English.
+- "Talk to a person" is always understood, as a chip or in free text ("insaan se baat karni hai", "real person"), and triggers a handoff.
+
+Example (restaurant, after hours):
+> **Customer:** bhai biryani available hai abhi? delivery DHA phase 5 mein?
+> **✦ AI assistant · Karachi Spice Kitchen:** Jee, Chicken Biryani (full) PKR 1,450 hai. Hum DHA Phase 5 deliver karte hain, delivery fee PKR 150. Abhi kitchen band hai (11 baje tak khula tha); kal 12 baje se order le sakte hain. Kya main kal ke liye order draft bana doon?

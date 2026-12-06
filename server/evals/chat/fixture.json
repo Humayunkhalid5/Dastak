@@ -1,0 +1,38 @@
+{
+  "company": {
+    "name": "Alpha Cooling",
+    "slug": "alpha-cooling-eval",
+    "email": "alpha@eval.test",
+    "city": "Lahore",
+    "phone": "0421234567",
+    "description": "AC installation, servicing and gas refills across Lahore.",
+    "aiSettings": {
+      "enabled": true,
+      "mode": "ai_first",
+      "consentAt": "2026-01-01T00:00:00.000Z",
+      "timezone": "Asia/Karachi",
+      "businessHours": [
+        { "day": 1, "open": "10:00", "close": "20:00" },
+        { "day": 2, "open": "10:00", "close": "20:00" },
+        { "day": 3, "open": "10:00", "close": "20:00" },
+        { "day": 4, "open": "10:00", "close": "20:00" },
+        { "day": 5, "open": "10:00", "close": "20:00" },
+        { "day": 6, "open": "10:00", "close": "20:00" }
+      ],
+      "permissions": { "createBookingDrafts": true }
+    }
+  },
+  "services": [
+    { "name": "AC Service", "category": "AC", "price": 3500, "description": "Full indoor and outdoor unit cleaning and check-up." },
+    { "name": "AC Gas Refill", "category": "AC", "price": 6000, "description": "R410 gas top-up with leak test." },
+    { "name": "AC Installation", "category": "AC", "price": 8000, "description": "Split AC installation up to 10 feet of piping." }
+  ],
+  "inventory": [
+    { "sku": "R410", "name": "R410 gas cylinder", "category": "AC", "quantity": 2, "reorderLevel": 5, "unitCost": 4200 },
+    { "sku": "PIPE10", "name": "Copper pipe 10 ft", "category": "AC", "quantity": 40, "reorderLevel": 10, "unitCost": 900 }
+  ],
+  "faqs": [
+    { "question": "Is there a warranty on gas refill?", "answer": "Every AC gas refill has a 30 day warranty against leaks." },
+    { "question": "Which areas do you cover?", "answer": "We cover all of Lahore: DHA, Gulberg, Johar Town, Model Town and Bahria Town." }
+  ]
+}

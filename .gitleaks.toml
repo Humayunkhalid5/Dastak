@@ -1,0 +1,14 @@
+# Secret scanning config (gitleaks, run in CI).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known, already-rotated values"
+paths = [
+  # Old dev JWT secret committed before .runtime/ was ignored. It is not used
+  # anywhere: every deploy must set a new JWT_SECRET (see docs).
+  '''server/\.runtime/jwt-secret''',
+  '''server/\.env\.example''',
+  '''client/\.env\.example''',
+  '''admin/\.env\.example''',
+]

@@ -6,3 +6,19 @@ node_modules/
 dist/
 build/
 *.log
+coverage/
+uploads/
+.vscode/
+docs/*.mp4
+video/*.mp4
+video/build/
+.freebuff/
+.claude/
+.DS_Store
+server/.runtime/
+.vercel
+server/storage/
+server/.cache/
+
+# Analytics exports (Phase 6) stay on the machine that made them
+server/exports/

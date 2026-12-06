@@ -1,6 +1,6 @@
 # Dastak today: what the codebase actually does
 
-This is a factual snapshot of the repository (December 2026) so a coding agent does not have to rediscover it. File paths are relative to the `FleetOS/` root.
+This is a factual snapshot of the repository (December 2026) so a coding agent does not have to rediscover it. File paths are relative to the `Dastak/` root.
 
 ## 1. Product in one paragraph
 
@@ -73,7 +73,7 @@ Cross-cutting in `server/src/app.js`: request IDs, security headers, CORS allow-
 - Server → client events: `chat:message`, `booking:created`, `booking:updated`, `tracking:update`, `tracking:snapshot`, `notification:new`, `marketplace:updated`, `workspace:updated`, `platform:updated`, `booking:error`.
 
 **Chat flow (`server/src/controllers/chatController.js`)**
-1. Customer opens a company and clicks message → `POST /api/chats/company/:companyId/start` creates (or reuses) a pseudo-booking with `serviceSnapshot.name = 'General company inquiry'`, reference `FOS-CHAT-...`.
+1. Customer opens a company and clicks message → `POST /api/chats/company/:companyId/start` creates (or reuses) a pseudo-booking with `serviceSnapshot.name = 'General company inquiry'`, reference `DST-CHAT-...`.
 2. Messages are **sent over REST**: `POST /api/chats/:bookingId/messages` → `ChatMessage.create` → emit `chat:message` to `booking:<id>`, `company:<id>`, `customer:<id>`.
 3. `GET /api/chats/conversations` lists bookings with last message and unread count (unread = messages where `senderRole != my role` and `readAt = null`).
 4. `GET /api/chats/:bookingId/messages` marks the other side's messages read and returns the thread.

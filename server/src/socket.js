@@ -1,8 +1,13 @@
 const { Server } = require('socket.io');
+const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const User = require('./models/User');
 const Booking = require('./models/Booking');
 const { getJwtSecret } = require('./config/security');
+const { getRedis } = require('./config/redis');
+const logger = require('./utils/logger');
+const presence = require('./realtime/presence');
+const { setIo } = require('./realtime/emit');
 
 let io;
 const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174')
@@ -17,6 +22,8 @@ function cookieValue(header, name) {
 }
 
 async function canAccessBooking(user, bookingId) {
+  // Socket payloads are not run through the HTTP sanitizer: accept a plain id string only.
+  if (typeof bookingId !== 'string' || !mongoose.isValidObjectId(bookingId)) return null;
   if (user.role === 'customer') return Booking.findOne({ _id: bookingId, customer: user._id }).populate('technician', 'name phone avatar status');
   if (user.role === 'company') return Booking.findOne({ _id: bookingId, company: user.company }).populate('technician', 'name phone avatar status');
   return null;
@@ -33,10 +40,19 @@ function initSocket(httpServer) {
     },
   });
 
+  // With Redis, rooms and broadcasts are shared by every API instance (and the
+  // worker can emit to clients). The streams adapter rides out short Redis drops.
+  const redis = getRedis();
+  if (redis) {
+    const { createAdapter } = require('@socket.io/redis-streams-adapter');
+    io.adapter(createAdapter(redis, { streamName: `${process.env.QUEUE_PREFIX || 'dastak'}:socket.io` }));
+    logger.info('socket.io using redis streams adapter');
+  }
+
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token || cookieValue(socket.request.headers.cookie, 'dastak_session');
-      const payload = jwt.verify(token, getJwtSecret());
+      const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
       const user = await User.findById(payload.sub);
       if (!user || user.status !== 'active' || user.sessionVersion !== payload.sv) throw new Error('Invalid session');
       socket.user = user;
@@ -46,8 +62,26 @@ function initSocket(httpServer) {
     }
   });
 
+  setIo(io);
+
   io.on('connection', (socket) => {
-    if (socket.user.role === 'company' && socket.user.company) socket.join(`company:${socket.user.company}`);
+    if (socket.user.role === 'company' && socket.user.company) {
+      const companyId = String(socket.user.company?._id || socket.user.company);
+      socket.join(`company:${companyId}`);
+      // Presence: any open workspace tab counts as "the team is online".
+      const announce = async () => io.to(`company:${companyId}`).emit('presence:update', { companyId, online: await presence.onlineCount(companyId) });
+      if (socket.user.onDuty !== false) presence.touch(companyId, socket.id).then(announce).catch(() => {});
+      // Off-duty team members (Phase 5.6) do not count as "the team is online".
+      socket.on('presence:heartbeat', async () => {
+        const onDuty = await User.exists({ _id: socket.user._id, onDuty: { $ne: false } }).catch(() => true);
+        (onDuty ? presence.touch(companyId, socket.id) : presence.leave(companyId, socket.id)).catch(() => {});
+      });
+      socket.on('typing', async (bookingId) => {
+        if (typeof bookingId !== 'string' || !mongoose.isValidObjectId(bookingId)) return;
+        if (await Booking.exists({ _id: bookingId, company: companyId }).catch(() => null)) presence.markTyping(bookingId).catch(() => {});
+      });
+      socket.on('disconnect', () => { presence.leave(companyId, socket.id).then(announce).catch(() => {}); });
+    }
     if (socket.user.role === 'customer') {
       socket.join(`customer:${socket.user._id}`);
       socket.join('marketplace');
@@ -64,7 +98,7 @@ function initSocket(httpServer) {
         technician: booking.technician,
       });
     });
-    socket.on('leave-booking', (bookingId) => socket.leave(`booking:${bookingId}`));
+    socket.on('leave-booking', (bookingId) => { if (typeof bookingId === 'string') socket.leave(`booking:${bookingId}`); });
   });
 
   return io;

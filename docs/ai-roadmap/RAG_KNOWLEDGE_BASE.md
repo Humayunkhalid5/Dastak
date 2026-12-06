@@ -45,10 +45,10 @@ Limits per plan: number of files, total MB, chunks per company. Reject files wit
 
 ## 4. Embeddings and index
 
-- Model: a current multilingual Voyage model (English + Urdu + Roman Urdu). Use the same model for documents and queries, with the provider's document/query input types.
+- Model: free local `multilingual-e5-small` (English + Urdu + Roman Urdu) via Transformers.js. Use the same model for documents and queries, with its `passage:` / `query:` prefixes.
 - Two implementation options:
-  1. **Atlas automated embedding** (simplest): define the vector index on the `text` field and let Atlas generate and maintain embeddings with a Voyage model; query with text. GA on Atlas; public preview on Community edition.
-  2. **Self-managed**: call the embedding API in the worker, store `embedding: [Number]` and index that path. More control, works anywhere.
+  1. **Self-managed (default, free)**: embed in the worker, store `embedding: [Number]` and index that path on Atlas M0. Local dev without Atlas uses in-memory cosine search.
+  2. **Atlas automated embedding** (paid Voyage usage): only if you later move to a paid plan.
 - Hide the choice behind `ai/embeddings/index.js` and `ai/rag/retriever.js`.
 
 Example index definition (self-managed vectors):

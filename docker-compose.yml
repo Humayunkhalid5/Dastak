@@ -1,0 +1,74 @@
+# Dastak backend on one free VM (Oracle Cloud Always Free) or locally.
+#
+#   cp server/.env.production.example server/.env.production   # fill in values
+#   API_DOMAIN=api.example.com docker compose --profile app up -d --build
+#
+# Caddy gets a free Let's Encrypt certificate for API_DOMAIN (point its DNS A
+# record at the VM and open ports 80/443). See docs/DEPLOY_FREE.md.
+#
+# Local dev only needs Redis:   docker compose up -d redis
+# The client and admin apps are hosted separately (Vercel / Cloudflare Pages free).
+services:
+  api:
+    build: ./server
+    env_file: ./server/.env.production
+    environment:
+      REDIS_URL: redis://redis:6379
+      STORAGE_DIR: /app/storage/uploads
+    ports:
+      - '127.0.0.1:5000:5000'
+    volumes:
+      - uploads:/app/storage/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles: ['app']
+
+  worker:
+    build: ./server
+    command: ['node', 'src/workers/aiWorker.js']
+    env_file: ./server/.env.production
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles: ['app']
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-localhost}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+    profiles: ['app']
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  uploads:
+  caddy-data:

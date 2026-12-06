@@ -5,6 +5,7 @@ import { DASHBOARD_KEY, DASHBOARD_EVENTS } from '../../../components/company/wor
 import BarChart from '../../../components/ui/BarChart';
 import { Alert, Avatar, EmptyState, Skeleton, StatCard } from '../../../components/ui';
 import { downloadCsv, formatCurrency } from '../../../utils/helpers';
+import InsightsPanel from './InsightsPanel';
 
 export default function CompanyAnalytics() {
   const { data, error, loading, refresh } = useLiveQuery(DASHBOARD_KEY, { events: DASHBOARD_EVENTS });
@@ -98,6 +99,7 @@ export default function CompanyAnalytics() {
           ) : <EmptyState icon="badge" title="No team members yet" />}
         </section>
       </div>
+      <InsightsPanel />
     </div>
   );
 }

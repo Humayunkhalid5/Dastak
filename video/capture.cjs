@@ -2,6 +2,7 @@
 //   PLAYWRIGHT=<path to playwright-core> ADMIN_EMAIL=... ADMIN_PASSWORD=... node video/capture.cjs
 // Requires the dev stack (npm run dev) to be running.
 const fs = require('fs');
+const demo = require('../scripts/devCredentials.cjs').devCredentials();
 const path = require('path');
 
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
@@ -40,8 +41,8 @@ async function portal(browser, origin, storage) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=d3d11', '--enable-gpu-rasterization'] });
-  const customer = await login(API, '/api/auth/login', 'customer@fleetos.local', 'FleetCustomer1!');
-  const company = await login(API, '/api/auth/login', 'company@fleetos.local', 'FleetCompany1!');
+  const customer = await login(API, '/api/auth/login', demo.customerEmail, demo.customerPassword);
+  const company = await login(API, '/api/auth/login', demo.companyEmail, demo.companyPassword);
   const bookings = await (await fetch(`${API}/api/bookings`, { headers: { Authorization: `Bearer ${customer.token}` } })).json();
   const active = (bookings.bookings || bookings).find((booking) => ['En Route', 'In Progress', 'Assigned', 'Arrived'].includes(booking.status)) || (bookings.bookings || bookings)[0];
 
@@ -50,7 +51,7 @@ async function portal(browser, origin, storage) {
   await shoot(publicLight, `${CLIENT}/`, 'landing.jpg', { wait: 5200 });
   const customerLight = await portal(browser, CLIENT, { 'dastak-theme': 'light', 'dastak-customer-token': customer.token });
   await shoot(customerLight, `${CLIENT}/customer/companies`, 'customer-companies.jpg', { wait: 4200 });
-  await shoot(customerLight, `${CLIENT}/customer/company/pak-fleet-mobility`, 'customer-company.jpg', { wait: 3600 });
+  await shoot(customerLight, `${CLIENT}/customer/company/lahore-home-solutions-main`, 'customer-company.jpg', { wait: 3600 });
   if (active) await shoot(customerLight, `${CLIENT}/customer/live-tracking?bookingId=${active._id}`, 'customer-tracking.jpg', { wait: 5200 });
   await shoot(customerLight, `${CLIENT}/customer/bookings`, 'customer-bookings.jpg');
 

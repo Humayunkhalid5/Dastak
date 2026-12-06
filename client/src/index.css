@@ -375,3 +375,17 @@
 /* Horizontal rails should feel native on touch and hide their scrollbar. */
 .rail-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
 .rail-scroll > * { scroll-snap-align: start; }
+
+/* Urdu interface (Phase 5.7): Nastaliq needs a taller line box. */
+html[lang='ur'] body {
+  font-family: 'Noto Nastaliq Urdu', 'Inter Variable', system-ui, sans-serif;
+  line-height: 1.9;
+}
+html[lang='ur'] input,
+html[lang='ur'] textarea {
+  font-family: 'Inter Variable', system-ui, sans-serif; /* emails, numbers and Roman Urdu stay readable */
+}
+/* Text not yet translated stays readable: each paragraph takes its direction from its own first letters. */
+html[dir='rtl'] :is(p, h1, h2, h3, h4, li, td, th, label, span, a, button, small, strong) {
+  unicode-bidi: plaintext;
+}

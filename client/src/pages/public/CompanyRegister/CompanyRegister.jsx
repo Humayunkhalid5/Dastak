@@ -6,6 +6,7 @@ import { ROUTES } from '../../../constants';
 import AuthShell from '../../../components/public/AuthShell';
 import { Alert, Spinner } from '../../../components/ui';
 import { LogoMark } from '../../../components/ui/Logo';
+import { passwordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, PASSWORD_MIN } from '../../../utils/credentials';
 
 const STEPS = [
   ['domain', 'Company', 'What your business does and where'],
@@ -18,7 +19,7 @@ const MAX_LOGO = 1.5 * 1024 * 1024;
 
 function mimeFromFile(file, fallback = 'application/octet-stream') {
   const extension = String(file?.name || '').split('.').pop()?.toLowerCase();
-  const byExtension = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
+  const byExtension = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
   return file?.type || byExtension[extension] || fallback;
 }
 
@@ -79,16 +80,24 @@ function CompanyRegister() {
     readUpload(file, max).then(setData).catch((uploadError) => { setFile(null); setFormError(uploadError.message); });
   };
 
+  // Same rules as the server, so problems show on the step where they happen.
+  const passwordHint = form.password ? passwordProblem(form.password, { email: form.email, name: form.ownerName }) : null;
+  const stepProblem = [
+    businessNameProblem(form.companyName, 'Company name'),
+    personNameProblem(form.ownerName, 'Owner name') || (normalizeEmail(form.email) ? null : 'Enter a valid email address, like owner@company.pk')
+      || phoneProblem(form.phone, { required: true }) || passwordProblem(form.password, { email: form.email, name: form.ownerName }),
+    null,
+  ];
   const stepValid = [
-    form.companyName.trim() && form.city && form.businessCategory && form.description.trim() && form.address.trim(),
-    form.ownerName.trim() && form.email.trim() && form.phone.trim() && form.password.length >= 8,
+    form.companyName.trim() && form.city && form.businessCategory && form.description.trim() && form.address.trim() && !stepProblem[0],
+    !stepProblem[1],
     logoFile && licenseFile && form.agreeTerms,
   ];
 
   const next = (event) => {
     event.preventDefault();
     if (!event.currentTarget.reportValidity?.()) return;
-    if (!stepValid[step]) { setFormError('Complete the required fields to continue.'); return; }
+    if (!stepValid[step]) { setFormError(stepProblem[step] || 'Complete the required fields to continue.'); return; }
     setFormError('');
     setStep((value) => Math.min(value + 1, STEPS.length - 1));
   };
@@ -200,7 +209,7 @@ function CompanyRegister() {
 
         {step === 1 && (
           <>
-            <label className="field"><span className="label">Owner full name</span><input className="input" required autoComplete="name" value={form.ownerName} onChange={update('ownerName')} placeholder="Full name" /></label>
+            <label className="field"><span className="label">Owner full name</span><input className="input" required maxLength={80} autoComplete="name" value={form.ownerName} onChange={update('ownerName')} placeholder="Full name" /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="field"><span className="label">Work email</span><input className="input" type="email" required autoComplete="email" value={form.email} onChange={update('email')} placeholder="owner@company.pk" /></label>
               <label className="field"><span className="label">Phone</span><input className="input" type="tel" required autoComplete="tel" value={form.phone} onChange={update('phone')} placeholder="+92 300 1234567" /></label>
@@ -208,11 +217,12 @@ function CompanyRegister() {
             <label className="field">
               <span className="label">Password</span>
               <span className="relative">
-                <input className="input pr-11" type={showPassword ? 'text' : 'password'} required minLength={8} autoComplete="new-password" value={form.password} onChange={update('password')} placeholder="At least 8 characters" />
+                <input className="input pr-11" type={showPassword ? 'text' : 'password'} required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" aria-invalid={Boolean(passwordHint)} aria-describedby="company-password-rules" value={form.password} onChange={update('password')} placeholder={`At least ${PASSWORD_MIN} characters`} />
                 <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-sunken hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   <span className="material-symbols-outlined text-[19px]">{showPassword ? 'visibility_off' : 'visibility'}</span>
                 </button>
               </span>
+              <span id="company-password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || `${PASSWORD_MIN}+ characters with letters and a number or symbol. Avoid common words, your name or email.`}</span>
             </label>
           </>
         )}
@@ -220,7 +230,7 @@ function CompanyRegister() {
         {step === 2 && (
           <>
             <UploadBox icon="description" title="Business license" hint="PDF, JPG or PNG · up to 5 MB" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg" file={licenseFile} inputRef={licenseInputRef} onChange={selectFile('license')} />
-            <UploadBox icon="add_photo_alternate" title="Company logo" hint="PNG, JPG, WEBP or SVG · up to 1.5 MB" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" file={logoFile} preview={logoDataUrl} inputRef={logoInputRef} onChange={selectFile('logo')} />
+            <UploadBox icon="add_photo_alternate" title="Company logo" hint="PNG, JPG or WEBP · up to 1.5 MB" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" file={logoFile} preview={logoDataUrl} inputRef={logoInputRef} onChange={selectFile('logo')} />
             <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-sunken/60 p-4 text-[13.5px] text-muted">
               <input type="checkbox" className="checkbox mt-0.5" checked={form.agreeTerms} onChange={update('agreeTerms')} />
               <span>I confirm these details are accurate and {form.companyName || 'my company'} agrees to the Dastak Terms of Service and Data Protection Agreement. Documents are used only for verification.</span>

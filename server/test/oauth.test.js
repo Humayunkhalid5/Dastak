@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const controller = require('../src/controllers/authController');
 const { monthlyTotals } = require('../src/utils/months');
 
-const { oauthConfig, configuredProviders, hasVerifiedEmail, oauthLanding } = controller.oauthHelpers;
+const { oauthConfig, configuredProviders, hasVerifiedEmail, oauthLanding, nameFromProfile } = controller.oauthHelpers;
 const req = { protocol: 'http', get: () => 'localhost:5000', params: {} };
 
 function withEnv(values, run) {
@@ -47,6 +47,7 @@ test('social sign-in opens the workspace that matches the account role', () => {
   withEnv({ CLIENT_ORIGIN: 'http://localhost:5173' }, () => {
     assert.equal(oauthLanding({ role: 'company' }, 'google'), 'http://localhost:5173/company/dashboard?oauth=google');
     assert.equal(oauthLanding({ role: 'customer' }, 'linkedin'), 'http://localhost:5173/customer/companies?oauth=linkedin');
+    assert.equal(oauthLanding({ role: 'customer' }, 'google', true), 'http://localhost:5173/customer/profile?oauth=google&complete=1');
   });
 });
 
@@ -80,4 +81,10 @@ test('revenue months always cover the last six calendar months', () => {
   assert.equal(rows.length, 6);
   assert.deepEqual(rows.map((row) => row.month), [5, 6, 7, 8, 9, 10]);
   assert.deepEqual(rows.map((row) => row.amount), [0, 0, 0, 150, 0, 0]);
+});
+
+test('social profile names fall back to given and family name, then the email', () => {
+  assert.equal(nameFromProfile({ name: 'Ayesha Karim' }, 'a@x.pk'), 'Ayesha Karim');
+  assert.equal(nameFromProfile({ given_name: 'Ayesha', family_name: 'Karim' }, 'a@x.pk'), 'Ayesha Karim');
+  assert.equal(nameFromProfile({}, 'ayesha@x.pk'), 'ayesha');
 });

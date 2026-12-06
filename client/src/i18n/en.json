@@ -1,0 +1,47 @@
+{
+  "language": { "switch": "Language", "toUrdu": "اردو میں دیکھیں", "toEnglish": "View in English" },
+  "nav": {
+    "howItWorks": "How it works",
+    "forCompanies": "For companies",
+    "about": "About",
+    "contact": "Contact",
+    "signIn": "Sign in",
+    "getStarted": "Get started",
+    "openPortal": "Open my portal",
+    "menu": "Menu",
+    "explore": "Explore",
+    "bookings": "Bookings",
+    "messages": "Messages",
+    "payments": "Payments",
+    "reviews": "Reviews"
+  },
+  "login": {
+    "title": "Sign in to Dastak",
+    "subtitle": "Customers and company teams use the same sign-in. We'll open the right workspace for you.",
+    "email": "Email",
+    "password": "Password",
+    "passwordPlaceholder": "Your password",
+    "forgot": "Forgot password?",
+    "submit": "Sign in",
+    "newHere": "New to Dastak?",
+    "createCustomer": "Create a customer account",
+    "or": "or",
+    "registerCompany": "register a company"
+  },
+  "register": {
+    "title": "Create your customer account",
+    "subtitle": "Book verified companies, follow every job live and keep receipts in one place.",
+    "customer": "Customer",
+    "company": "Company",
+    "fullName": "Full name",
+    "email": "Email",
+    "phone": "Phone",
+    "password": "Password",
+    "passwordHint": "{{min}}+ characters with letters and a number or symbol. Avoid common words, your name or email.",
+    "address": "Service address",
+    "addressHint": "Used as the default location for your bookings. You can change it per booking.",
+    "agree": "I agree to the Dastak Terms of Service and Privacy Policy.",
+    "submit": "Create account",
+    "haveAccount": "Already have an account?"
+  }
+}

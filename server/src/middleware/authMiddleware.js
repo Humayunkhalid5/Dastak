@@ -18,7 +18,7 @@ async function protectWithCookie(req, res, next, cookieName, allowBearer = true)
     const token = bearer || readCookie(req, cookieName);
     if (!token) return res.status(401).json({ message: 'Authentication required' });
 
-    const payload = jwt.verify(token, getJwtSecret());
+    const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     const user = await User.findById(payload.sub).populate('company');
     if (!user || user.status !== 'active' || user.sessionVersion !== payload.sv) {
       return res.status(401).json({ message: 'Session is no longer valid' });

@@ -11,7 +11,7 @@
 require('dotenv').config();
 const { MongoClient } = require('mongodb');
 
-const SOURCE = String(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/fleetos').trim();
+const SOURCE = String(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/dastak').trim();
 const TARGET = String(process.env.TARGET_MONGODB_URI || '').trim();
 const BATCH = 500;
 

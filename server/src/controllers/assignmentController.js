@@ -1,6 +1,7 @@
 const Booking = require('../models/Booking');
 const Technician = require('../models/Technician');
-const { coordsForLocation, offsetCoords } = require('../utils/geo');
+const { coordsForLocation, offsetCoords, calculateDistanceKm } = require('../utils/geo');
+const ml = require('../ml');
 const { rankTechniciansForBooking } = require('../services/dispatchEngine');
 const { broadcastBooking } = require('../socket');
 const { fulfillmentOf } = require('../config/fulfillment');
@@ -58,6 +59,17 @@ exports.assignTechnician = async (req, res) => {
     vehicleLabel: req.body.vehicleLabel || booking.tracking?.vehicleLabel || 'Dastak Service Vehicle',
     updatedAt: new Date(),
   };
+  // Phase 6 labels: distance, the learned ETA in shadow mode, expected duration
+  // and whether the technician came from the Smart Dispatch ranking.
+  const techPoint = technician.currentLocation?.lat && technician.currentLocation?.lng ? technician.currentLocation : dispatchPoint;
+  const distanceKm = calculateDistanceKm(techPoint, destination);
+  const city = String(booking.location || '').split(',').map((part) => part.trim()).filter(Boolean).pop() || '';
+  const predicted = ml.etaFor({ distanceKm, city });
+  const service = booking.service ? await require('../models/Service').findById(booking.service).select('durationMinutes').lean() : null;
+  booking.set('outcome.distanceKm', distanceKm);
+  if (predicted.shadow != null) { booking.set('outcome.etaShadowMin', predicted.shadow); booking.set('outcome.etaModel', predicted.model); }
+  booking.set('outcome.durationPredictedMin', ml.durationFor({ company: booking.company, service: booking.serviceSnapshot?.name, technician: technician._id, plannedMin: service?.durationMinutes }).minutes);
+  booking.set('outcome.fromRecommendation', Boolean(req.body.explanation));
   const note = req.body.explanation || `Smart Dispatched to ${technician.name}`;
   booking.statusHistory.push({ status: 'Assigned', at: new Date(), byRole: 'company', note });
   await booking.save();

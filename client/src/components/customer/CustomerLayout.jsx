@@ -10,6 +10,11 @@ import { useFeedback } from '../../hooks/useFeedback';
 import Logo from '../ui/Logo';
 import { Avatar } from '../ui';
 import ThemeToggle from '../common/ThemeToggle';
+import LanguageToggle from '../common/LanguageToggle';
+import { useTranslation } from 'react-i18next';
+
+// Navigation labels are translated by key (Phase 5.7).
+const NAV_KEYS = { Explore: 'nav.explore', Bookings: 'nav.bookings', Messages: 'nav.messages', Payments: 'nav.payments', Reviews: 'nav.reviews' };
 import NotificationBell from '../common/NotificationBell';
 
 const NAV = [
@@ -81,13 +86,15 @@ function CountBadge({ count }) {
 
 export default function CustomerLayout({ children }) {
   const { title, subtitle, actions, backTo, showBack } = usePageChromeValue();
+  const { t } = useTranslation();
+  const navLabel = (label) => (NAV_KEYS[label] ? t(NAV_KEYS[label]) : label);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const unread = useUnreadMessages();
   const { toast } = useFeedback();
   // Status changes are announced unless the customer is already watching the job.
   useLiveEvent('booking:updated', (payload) => {
-    if (!payload?.status || pathname.startsWith(ROUTES.liveTracking) || String(payload.reference || '').startsWith('FOS-CHAT')) return;
+    if (!payload?.status || pathname.startsWith(ROUTES.liveTracking) || String(payload.reference || '').startsWith('DST-CHAT')) return;
     toast.info(`${payload.reference} is now ${payload.status}.`, { title: 'Booking update' });
   });
   const isTopLevel = NAV.some(([, , to]) => pathname === to);
@@ -100,13 +107,14 @@ export default function CustomerLayout({ children }) {
           <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Customer">
             {NAV.map(([icon, label, to, keys, badge]) => (
               <NavLink key={to} to={to} onMouseEnter={() => keys.forEach((key) => prefetch(key))} onFocus={() => keys.forEach((key) => prefetch(key))} className={({ isActive }) => `nav-pill gap-2 ${isActive ? 'active' : ''}`}>
-                <span className="material-symbols-outlined text-[18px]">{icon}</span>{label}
+                <span className="material-symbols-outlined text-[18px]">{icon}</span>{navLabel(label)}
                 {badge === 'messages' && <CountBadge count={unread} />}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <NotificationBell allHref={ROUTES.notifications} />
+            <LanguageToggle />
             <ThemeToggle />
             <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
             <ProfileMenu />
@@ -143,7 +151,7 @@ export default function CustomerLayout({ children }) {
               {({ isActive }) => (
                 <>
                   <span className={`material-symbols-outlined text-[22px] ${isActive ? 'icon-fill' : ''}`}>{icon}</span>
-                  {label}
+                  {navLabel(label)}
                   {badge === 'messages' && unread > 0 && <span className="absolute right-[22%] top-1.5 h-2 w-2 rounded-full bg-danger" />}
                 </>
               )}

@@ -1,5 +1,8 @@
 const DEFAULT_FROM = 'Dastak <onboarding@resend.dev>';
 
+/** Escape user-supplied text (business names, notes) before it goes into an email's HTML. */
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
 async function sendEmail({ to, subject, html }) {
   const apiKey = String(process.env.RESEND_API_KEY || '').trim();
   if (!apiKey) {
@@ -28,8 +31,8 @@ async function sendCompanyDecisionEmail(company, status) {
   return sendEmail({
     to: company.email,
     subject,
-    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#0f172a"><h1 style="font-size:24px">${headline}</h1><p>Hello ${company.name},</p><p style="line-height:1.7;color:#475569">${detail}</p><p style="margin-top:28px;color:#64748b">Dastak Operations</p></div>`,
+    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#0f172a"><h1 style="font-size:24px">${headline}</h1><p>Hello ${escapeHtml(company.name)},</p><p style="line-height:1.7;color:#475569">${detail}</p><p style="margin-top:28px;color:#64748b">Dastak Operations</p></div>`,
   });
 }
 
-module.exports = { sendEmail, sendCompanyDecisionEmail };
+module.exports = { sendEmail, sendCompanyDecisionEmail, escapeHtml };

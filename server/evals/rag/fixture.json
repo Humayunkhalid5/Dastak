@@ -1,0 +1,27 @@
+{
+  "companies": {
+    "cooling": {
+      "name": "Alpha Cooling", "city": "Lahore",
+      "items": [
+        { "key": "warranty", "type": "policy", "policyKind": "warranty", "title": "Warranty policy", "body": "Every AC gas refill has a 30 day warranty against leaks. Installation work has a 90 day workmanship warranty. Warranty does not cover damage from voltage fluctuation." },
+        { "key": "areas", "type": "faq", "question": "Which areas do you cover?", "answer": "We cover all of Lahore: DHA, Gulberg, Johar Town, Model Town and Bahria Town. Outside Lahore we do not travel." },
+        { "key": "payment", "type": "policy", "policyKind": "payment", "title": "Payment policy", "body": "Pay in cash to the technician after the job, or by bank transfer. JazzCash and EasyPaisa are accepted. We do not take card payments at the door." },
+        { "key": "cancel", "type": "policy", "policyKind": "cancellation", "title": "Cancellation policy", "body": "You can cancel free of charge up to 2 hours before the visit. Later cancellations are charged a PKR 500 visit fee." },
+        { "key": "time", "type": "faq", "question": "How long does an AC service take?", "answer": "A normal split AC service takes about 60 minutes per unit." },
+        { "key": "brands", "type": "faq", "question": "Which AC brands do you repair?", "answer": "We repair Gree, Haier, Dawlance, Orient, Kenwood and inverter models of most brands." },
+        { "key": "emergency", "type": "note", "title": "Emergency visits", "body": "Same day emergency visits are possible before 6 pm if a technician is free. An emergency surcharge of PKR 1,000 applies." },
+        { "key": "parts", "type": "faq", "question": "Do you bring spare parts?", "answer": "Technicians carry common parts like capacitors and fan motors. Compressors are ordered separately and quoted before fitting." }
+      ]
+    },
+    "food": {
+      "name": "Karachi Biryani House", "city": "Lahore",
+      "items": [
+        { "key": "delivery", "type": "policy", "policyKind": "delivery", "title": "Delivery policy", "body": "Delivery is free above PKR 3,000. Below that a PKR 150 fee applies. We deliver in DHA, Gulberg and Johar Town within 45 minutes." },
+        { "key": "catering", "type": "faq", "question": "Do you cater for weddings?", "answer": "Yes, we cater weddings and events for 50 to 500 guests. Book two weeks ahead." },
+        { "key": "halal", "type": "faq", "question": "Is your meat halal?", "answer": "All our chicken and mutton is halal and bought fresh every morning." },
+        { "key": "spice", "type": "faq", "question": "Can I get less spicy biryani?", "answer": "Yes, ask for mild when ordering and we will cook it with less chilli." },
+        { "key": "refund", "type": "policy", "policyKind": "returns", "title": "Refund policy", "body": "If an order arrives wrong or spoiled, tell us within 2 hours with a photo and we will replace it or refund it." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules
+.env
+.vercel
+.env*
+!.env.example
+!.env.production.example
+evals/chat/results/
+evals/rag/results/

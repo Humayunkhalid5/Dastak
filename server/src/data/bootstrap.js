@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { hashPassword } = require('../utils/passwords');
+const { getDevCredentials, credentialsPath } = require('../config/devCredentials');
 const User = require('../models/User');
 const Company = require('../models/Company');
 const Service = require('../models/Service');
@@ -16,12 +17,12 @@ const { coverImageFor, GENERATED_COVER, MANAGED_COVER } = require('./coverImages
 const { seedIndustries, ensureMajorCityCoverage, pruneGenericStock } = require('./industrySeed');
 
 const providers = [
-  { name: 'Lahore Home Solutions', slug: 'pak-fleet-mobility', city: 'Lahore', province: 'Punjab', location: 'Gulberg III, Lahore', email: 'company@fleetos.local', phone: '+92 42 35781234', description: 'Verified home, installation, and repair services for Lahore clients.', businessCategory: 'field-services', rating: 4.8 },
-  { name: 'Karachi Product Hub', slug: 'karachi-fleet-care', city: 'Karachi', province: 'Sindh', location: 'Korangi Industrial Area, Karachi', email: 'hello@karachifleetcare.pk', phone: '+92 21 35124880', description: 'Retail products, add-ons, and client service packages across Karachi.', businessCategory: 'retail-products', rating: 4.7 },
+  { name: 'Lahore Home Solutions', slug: 'lahore-home-solutions-main', city: 'Lahore', province: 'Punjab', location: 'Gulberg III, Lahore', email: 'company@dastak.local', phone: '+92 42 35781234', description: 'Verified home, installation, and repair services for Lahore clients.', businessCategory: 'field-services', rating: 4.8 },
+  { name: 'Karachi Product Hub', slug: 'karachi-product-hub-main', city: 'Karachi', province: 'Sindh', location: 'Korangi Industrial Area, Karachi', email: 'hello@karachiproducthub.pk', phone: '+92 21 35124880', description: 'Retail products, add-ons, and client service packages across Karachi.', businessCategory: 'retail-products', rating: 4.7 },
   { name: 'Capital Business Services', slug: 'capital-auto-response', city: 'Islamabad', province: 'Islamabad Capital Territory', location: 'I-9 Industrial Area, Islamabad', email: 'ops@capitalresponse.pk', phone: '+92 51 4439821', description: 'Professional business support, digital setup, and service fulfillment in Islamabad.', businessCategory: 'professional-services', rating: 4.6 },
   { name: 'Multan Smart Services', slug: 'multan-commercial-motors', city: 'Multan', province: 'Punjab', location: 'Bosan Road, Multan', email: 'service@multanmotors.pk', phone: '+92 61 6512210', description: 'Local product, home service, and customer support packages in South Punjab.', businessCategory: 'digital-technology', rating: 4.5 },
   { name: 'Peshawar Service Market', slug: 'peshawar-roadworks', city: 'Peshawar', province: 'Khyber Pakhtunkhwa', location: 'Hayatabad, Peshawar', email: 'dispatch@roadworks.pk', phone: '+92 91 5812234', description: 'Trusted company offers, client requests, and staff assignment workflows.', businessCategory: 'oil-energy', rating: 4.6 },
-  { name: 'Quetta Digital & Retail', slug: 'quetta-fleet-support', city: 'Quetta', province: 'Balochistan', location: 'Airport Road, Quetta', email: 'care@quettafleet.pk', phone: '+92 81 2821440', description: 'Digital services, retail product offers, and verified local support in Quetta.', businessCategory: 'digital-technology', rating: 4.4 },
+  { name: 'Quetta Digital & Retail', slug: 'quetta-digital-retail-main', city: 'Quetta', province: 'Balochistan', location: 'Airport Road, Quetta', email: 'care@quettadigital.pk', phone: '+92 81 2821440', description: 'Digital services, retail product offers, and verified local support in Quetta.', businessCategory: 'digital-technology', rating: 4.4 },
 ];
 
 const cityGroups = {
@@ -85,8 +86,8 @@ function generatedCityProviders(cities) {
       province: city.province,
       location: `${['Central Market', 'Industrial Area', 'Main Road', 'Service District'][brandIndex]}, ${city.name}`,
       areas: [`${city.name} Central`, `${city.name} Industrial Area`, `${city.name} Main Road`],
-      email: `${slug}@fleetos.local`,
-      ownerEmail: `owner.${slug}@fleetos.local`,
+      email: `${slug}@dastak.local`,
+      ownerEmail: `owner.${slug}@dastak.local`,
       phone: phoneForSeed(cityIndex * brands.length + brandIndex),
       description,
       businessCategory,
@@ -116,12 +117,31 @@ async function ensureAdmin() {
   let password = '';
   let admin = await User.findOne({ role: 'super-admin' });
   if (!admin) {
-    password = fs.existsSync(passwordPath) ? fs.readFileSync(passwordPath, 'utf8').trim() : `Fleet-${crypto.randomBytes(8).toString('base64url')}!7a`;
-    fs.writeFileSync(passwordPath, password, 'utf8');
-    admin = await User.create({ name: 'Dastak Super Admin', email: 'admin@fleetos.local', password: await hashPassword(password), role: 'super-admin' });
+    // Prefer the identity in server/.env; otherwise generate a private one.
+    const envEmail = String(process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+    const envPassword = String(process.env.SUPER_ADMIN_PASSWORD || '');
+    if (envEmail && envPassword) {
+      admin = await User.create({ name: 'Dastak Super Admin', email: envEmail, password: await hashPassword(envPassword), role: 'super-admin' });
+      console.log('Super Admin created from SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in server/.env.');
+    } else {
+      password = fs.existsSync(passwordPath) ? fs.readFileSync(passwordPath, 'utf8').trim() : `Dastak-${crypto.randomBytes(8).toString('base64url')}!7a`;
+      fs.writeFileSync(passwordPath, password, 'utf8');
+      admin = await User.create({ name: 'Dastak Super Admin', email: 'admin@dastak.local', password: await hashPassword(password), role: 'super-admin' });
+    }
   }
   console.log(`Super Admin: ${admin.email}`);
-  if (password) console.log(`Super Admin password: ${password}`);
+  if (password) console.log(`Super Admin password saved to ${passwordPath}`);
+}
+
+function logDemoAccounts(demo) {
+  console.log(`Demo customer: ${demo.customerEmail}`);
+  console.log(`Demo company: ${demo.companyEmail} (seeded business owners: owner.<slug>@dastak.local)`);
+  if (demo.generated.length) {
+    console.log(`Generated demo passwords were saved to ${credentialsPath}.`);
+    console.log('Set DEMO_CUSTOMER_PASSWORD and DEMO_COMPANY_PASSWORD in server/.env to choose your own.');
+  } else {
+    console.log('Demo passwords: from server/.env or server/.runtime/dev-credentials.json.');
+  }
 }
 
 async function bootstrap() {
@@ -132,7 +152,7 @@ async function bootstrap() {
   // Early chat threads were stored with a real service snapshot, so they showed
   // up as PKR 0 jobs in request and dispatch queues. They are inquiries.
   await Booking.collection.updateMany(
-    { reference: /^FOS-CHAT-/, 'serviceSnapshot.category': { $ne: 'Inquiry' }, 'pricing.finalTotal': 0 },
+    { reference: /^DST-CHAT-/, 'serviceSnapshot.category': { $ne: 'Inquiry' }, 'pricing.finalTotal': 0 },
     { $set: { 'serviceSnapshot.name': 'General company inquiry', 'serviceSnapshot.category': 'Inquiry', 'serviceSnapshot.price': 0 } },
   );
   await Booking.collection.dropIndex('customer_1_idempotencyKey_1').catch((error) => {
@@ -192,14 +212,16 @@ async function bootstrap() {
   await ensureAdmin();
   await refreshLegacyCovers().catch((error) => console.warn(`Cover refresh skipped: ${error.message}`));
   await mergeDuplicateCustomers().catch((error) => console.warn(`Customer merge skipped: ${error.message}`));
-  const customerPassword = await hashPassword('FleetCustomer1!');
-  const companyPassword = await hashPassword('FleetCompany1!');
+  // Demo passwords come from server/.env or a generated private file, never from source.
+  const demo = getDevCredentials();
+  const customerPassword = await hashPassword(demo.customerPassword);
+  const companyPassword = await hashPassword(demo.companyPassword);
 
   const customer = await User.findOneAndUpdate(
-    { email: 'customer@fleetos.local' },
+    { email: demo.customerEmail },
     {
       $set: { password: customerPassword, role: 'customer', status: 'active' },
-      $setOnInsert: { name: 'Ali Shahzad', email: 'customer@fleetos.local', phone: '+92 300 1234567', city: 'Lahore', address: 'Johar Town, Lahore' },
+      $setOnInsert: { name: 'Ali Shahzad', email: demo.customerEmail, phone: '+92 300 1234567', city: 'Lahore', address: 'Johar Town, Lahore' },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
@@ -257,9 +279,9 @@ async function bootstrap() {
     && hasCategoryCoverage
     && process.env.FORCE_BOOTSTRAP !== 'true';
   if (canReuseSeed) {
-    const mainCompany = await Company.findOne({ slug: 'pak-fleet-mobility' });
+    const mainCompany = await Company.findOne({ slug: 'lahore-home-solutions-main' });
     const owner = mainCompany ? await User.findOneAndUpdate(
-      { email: 'company@fleetos.local' },
+      { email: demo.companyEmail },
       {
         $set: {
           password: companyPassword,
@@ -269,7 +291,7 @@ async function bootstrap() {
           city: mainCompany.city,
           company: mainCompany._id,
         },
-        $setOnInsert: { name: `${mainCompany.name} Owner`, email: 'company@fleetos.local' },
+        $setOnInsert: { name: `${mainCompany.name} Owner`, email: demo.companyEmail },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ) : null;
@@ -283,14 +305,13 @@ async function bootstrap() {
     await pruneGenericStock().catch((error) => console.warn(`Stock cleanup skipped: ${error.message}`));
     await refreshLegacyCovers().catch((error) => console.warn(`Cover refresh skipped: ${error.message}`));
   console.log(`Dastak seed ready: ${existingApprovedProviders} providers already present, ${cities.length} Pakistan cities.`);
-    console.log('Customer: customer@fleetos.local / FleetCustomer1!');
-    console.log('Company: company@fleetos.local / FleetCompany1!');
+    logDemoAccounts(demo);
     return { customer, owner, mainCompany, booking };
   }
 
   const createdProviders = [];
   for (const data of providerMap.values()) {
-    const ownerEmail = data.ownerEmail || (data.slug === 'pak-fleet-mobility' ? 'company@fleetos.local' : `owner.${data.slug}@fleetos.local`);
+    const ownerEmail = data.ownerEmail || (data.slug === 'lahore-home-solutions-main' ? demo.companyEmail : `owner.${data.slug}@dastak.local`);
     const owner = await User.findOneAndUpdate(
       { email: ownerEmail },
       {
@@ -299,9 +320,11 @@ async function bootstrap() {
           status: 'active',
           phone: data.phone,
           city: data.city,
-          ...(ownerEmail === 'company@fleetos.local' ? { password: companyPassword } : {}),
+          ...(ownerEmail === demo.companyEmail ? { password: companyPassword } : {}),
         },
-        $setOnInsert: { name: `${data.name} Owner`, email: ownerEmail, password: companyPassword },
+        // The main demo owner gets its password from $set above; setting it in both
+        // would make MongoDB reject the upsert on a fresh database.
+        $setOnInsert: { name: `${data.name} Owner`, email: ownerEmail, ...(ownerEmail === demo.companyEmail ? {} : { password: companyPassword }) },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
@@ -363,14 +386,14 @@ async function bootstrap() {
   const service = await Service.findOne({ company: mainCompany._id, serviceId: 'SVC-1' });
   const technician = await Technician.findOne({ company: mainCompany._id, techId: 'TECH-1' });
   const booking = await Booking.findOneAndUpdate(
-    { reference: 'FOS-DEMO-1001' },
-      { $setOnInsert: { reference: 'FOS-DEMO-1001', customer: customer._id, company: mainCompany._id, service: service._id, technician: technician._id, serviceSnapshot: { name: service.name, category: service.category, price: service.price }, customerName: customer.name, customerEmail: customer.email, customerPhone: customer.phone, vehicle: { label: 'Home installation request', registration: 'REQ-LHR-1001' }, pricing: { serviceTotal: service.price, materialsTotal: 0, tax: 925, finalTotal: 19425 }, status: 'In Progress', statusHistory: [{ status: 'Pending', at: new Date(Date.now() - 86400000), byRole: 'customer' }, { status: 'Assigned', at: new Date(Date.now() - 43200000), byRole: 'company' }, { status: 'In Progress', at: new Date(), byRole: 'company' }], scheduledAt: new Date(Date.now() + 3600000), location: customer.address, paymentMethod: 'cash', tracking: { lat: 31.5204, lng: 74.3587, etaMinutes: 12, vehicleLabel: 'Assigned service staff', updatedAt: new Date() } } },
+    { reference: 'DST-DEMO-1001' },
+      { $setOnInsert: { reference: 'DST-DEMO-1001', customer: customer._id, company: mainCompany._id, service: service._id, technician: technician._id, serviceSnapshot: { name: service.name, category: service.category, price: service.price }, customerName: customer.name, customerEmail: customer.email, customerPhone: customer.phone, vehicle: { label: 'Home installation request', registration: 'REQ-LHR-1001' }, pricing: { serviceTotal: service.price, materialsTotal: 0, tax: 925, finalTotal: 19425 }, status: 'In Progress', statusHistory: [{ status: 'Pending', at: new Date(Date.now() - 86400000), byRole: 'customer' }, { status: 'Assigned', at: new Date(Date.now() - 43200000), byRole: 'company' }, { status: 'In Progress', at: new Date(), byRole: 'company' }], scheduledAt: new Date(Date.now() + 3600000), location: customer.address, paymentMethod: 'cash', tracking: { lat: 31.5204, lng: 74.3587, etaMinutes: 12, vehicleLabel: 'Assigned service staff', updatedAt: new Date() } } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
   const paidBooking = await Booking.findOneAndUpdate(
-    { reference: 'FOS-DEMO-0997' },
-    { $setOnInsert: { reference: 'FOS-DEMO-0997', customer: customer._id, company: mainCompany._id, service: service._id, serviceSnapshot: { name: 'Repair & Support Visit', category: 'Repair & Support', price: 12000 }, customerName: customer.name, customerEmail: customer.email, vehicle: { label: 'Completed support request', registration: 'REQ-LHR-0997' }, pricing: { serviceTotal: 12000, materialsTotal: 4000, tax: 800, finalTotal: 16800 }, status: 'Paid', statusHistory: [{ status: 'Paid', at: new Date(Date.now() - 20 * 86400000), byRole: 'company' }], scheduledAt: new Date(Date.now() - 21 * 86400000), location: customer.address, paymentMethod: 'cash' } },
+    { reference: 'DST-DEMO-0997' },
+    { $setOnInsert: { reference: 'DST-DEMO-0997', customer: customer._id, company: mainCompany._id, service: service._id, serviceSnapshot: { name: 'Repair & Support Visit', category: 'Repair & Support', price: 12000 }, customerName: customer.name, customerEmail: customer.email, vehicle: { label: 'Completed support request', registration: 'REQ-LHR-0997' }, pricing: { serviceTotal: 12000, materialsTotal: 4000, tax: 800, finalTotal: 16800 }, status: 'Paid', statusHistory: [{ status: 'Paid', at: new Date(Date.now() - 20 * 86400000), byRole: 'company' }], scheduledAt: new Date(Date.now() - 21 * 86400000), location: customer.address, paymentMethod: 'cash' } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
   await Payment.updateOne(
@@ -395,10 +418,10 @@ async function bootstrap() {
       { upsert: true }
     );
     const seededPaidBooking = await Booking.findOneAndUpdate(
-      { reference: `FOS-SEED-${digest}` },
+      { reference: `DST-SEED-${digest}` },
       {
         $setOnInsert: {
-          reference: `FOS-SEED-${digest}`,
+          reference: `DST-SEED-${digest}`,
           customer: customer._id,
           company: company._id,
           service: revenueService._id,
@@ -441,8 +464,7 @@ async function bootstrap() {
   await pruneGenericStock().catch((error) => console.warn(`Stock cleanup skipped: ${error.message}`));
   await refreshLegacyCovers().catch((error) => console.warn(`Cover refresh skipped: ${error.message}`));
   console.log(`Dastak seed ready: ${createdProviders.length} providers, ${cities.length} Pakistan cities.`);
-  console.log('Customer: customer@fleetos.local / FleetCustomer1!');
-  console.log('Company: company@fleetos.local / FleetCompany1!');
+  logDemoAccounts(demo);
   return { customer, owner, mainCompany, booking };
 }
 

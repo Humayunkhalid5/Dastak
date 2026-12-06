@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // The admin app shares the client's dependency runtime (see package.json scripts).
 import { io } from '../../client/node_modules/socket.io-client/dist/socket.io.esm.min.js';
+import AiConsole from './AiConsole.jsx';
+import Billing from './Billing.jsx';
+import { passwordProblem, PASSWORD_MIN } from './credentials.js';
 import { DataTable, Empty, Icon, Logo, LogoMark, Modal, Skeleton, Status, ToastProvider, useToast } from './ui.jsx';
 
 /* ------------------------------------------------------------------ setup */
@@ -14,9 +17,13 @@ const SECTIONS = [
   ['Operations', [
     ['bookings', 'work', 'Jobs'],
     ['payments', 'payments', 'Finance'],
+    ['billing', 'receipt_long', 'Plan billing'],
     ['reviews', 'star', 'Ratings & reviews'],
     ['users', 'group', 'Users'],
     ['support', 'support_agent', 'Support'],
+  ]],
+  ['AI', [
+    ['ai', 'smart_toy', 'AI console'],
   ]],
   ['System', [
     ['health', 'monitor_heart', 'System health'],
@@ -32,15 +39,17 @@ const DESCRIPTIONS = {
   removal: 'Control portal access and marketplace visibility',
   bookings: 'All jobs across the platform',
   payments: 'Recorded revenue and the payment ledger',
+  billing: 'Monthly plan invoices for businesses and their payments',
   reviews: 'Published customer feedback',
   users: 'Customer and company accounts',
   support: 'Messages from the public contact form and users',
   health: 'Database, API and live-update status',
   reports: 'Platform KPIs and full data exports',
   settings: 'Your Super Admin sign-in identity',
+  ai: 'Assistant usage, plans, safety review and the platform AI switch',
 };
 const IDS = new Set(FLAT.map(([id]) => id));
-const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', reviews: '/reviews', users: '/users', support: '/support' };
+const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices' };
 const TOKEN_KEY = 'dastak-admin-token';
 const store = (method, key, value) => { try { return method === 'get' ? localStorage.getItem(key) : method === 'set' ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return null; } };
 
@@ -55,6 +64,19 @@ async function api(path, options = {}) {
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (!response.ok) { const error = new Error(data?.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
   return data;
+}
+
+/** Download a file (e.g. an invoice PDF) from the admin API with the session token. */
+async function downloadFile(path, filename) {
+  const base = apiBase();
+  const url = base ? (base.endsWith('/api') ? `${base}/admin${path}` : `${base}/api/admin${path}`) : `/api/admin${path}`;
+  const response = await fetch(url, { credentials: 'include', headers: store('get', TOKEN_KEY) ? { Authorization: `Bearer ${store('get', TOKEN_KEY)}` } : {} });
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
 const money = (value) => `PKR ${Number(value || 0).toLocaleString('en-PK')}`;
@@ -92,10 +114,12 @@ function useTheme() {
 }
 
 /* ------------------------------------------------------------------ login */
+// Same policy as the API (server/src/utils/credentials.js); the list shows the basics, passwordProblem the rest.
 const PASSWORD_RULES = [
-  ['8+ characters', (value) => value.length >= 8],
-  ['A letter', (value) => /[A-Za-z]/.test(value)],
-  ['A number', (value) => /\d/.test(value)],
+  [`${PASSWORD_MIN}+ characters`, (value) => value.length >= PASSWORD_MIN],
+  ['A letter', (value) => /\p{L}/u.test(value)],
+  ['A number or symbol', (value) => /[\p{N}\p{P}\p{S}]/u.test(value)],
+  ['Not a common or guessable password', (value) => value.length >= PASSWORD_MIN && !passwordProblem(value)],
 ];
 
 function PasswordInput({ label, value, onChange, autoComplete, autoFocus }) {
@@ -129,7 +153,7 @@ function Login({ onLogin }) {
     if (changing) {
       setTried(true);
       const missing = PASSWORD_RULES.filter(([, test]) => !test(form.newPassword)).map(([label]) => label.toLowerCase());
-      if (missing.length) { setError(`The new password needs ${missing.join(', ')}.`); return; }
+      if (missing.length) { setError(passwordProblem(form.newPassword, { email: form.email }) || `The new password needs ${missing.join(', ')}.`); return; }
       if (form.newPassword !== form.confirmPassword) { setError('The new password and confirmation do not match.'); return; }
       if (form.newPassword === form.password) { setError('Choose a password different from the current one.'); return; }
     }
@@ -414,12 +438,13 @@ function SetPasswordModal({ account, onClose }) {
   useEffect(() => { setPassword(''); setConfirm(''); setError(''); setShown(false); }, [account]);
   const generate = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(9));
-    const value = `Fleet-${btoa(String.fromCharCode(...bytes)).replace(/[+/=]/g, '').slice(0, 10)}!7`;
+    const value = `Dastak-${btoa(String.fromCharCode(...bytes)).replace(/[+/=]/g, '').slice(0, 10)}!7`;
     setPassword(value); setConfirm(value); setShown(true);
   };
   const submit = async (event) => {
     event.preventDefault();
-    if (password.length < 8) { setError('Use at least 8 characters.'); return; }
+    const weak = passwordProblem(password, { email: account.email, name: account.name });
+    if (weak) { setError(weak); return; }
     if (password !== confirm) { setError('The passwords do not match.'); return; }
     setBusy(true); setError('');
     try {
@@ -649,6 +674,8 @@ function Settings({ user, onUpdate }) {
     setBusy(true);
     setError('');
     try {
+      const weak = form.newPassword ? passwordProblem(form.newPassword, { email: form.email, name: user.name }) : null;
+      if (weak) { setError(weak); setBusy(false); return; }
       const result = await api('/settings', { method: 'PUT', body: JSON.stringify(form) });
       onUpdate(result.user);
       setForm((current) => ({ ...current, email: result.user.email, currentPassword: '', newPassword: '' }));
@@ -769,6 +796,8 @@ function Console({ user, setUser }) {
       case 'reviews': return <Reviews data={data} />;
       case 'users': return <Users data={data} mutate={mutate} />;
       case 'support': return <Support data={data} mutate={mutate} />;
+      case 'ai': return <AiConsole data={data} api={api} toast={toast} reload={() => load('ai', true)} />;
+      case 'billing': return <Billing data={data} api={api} download={downloadFile} toast={toast} reload={() => load('billing', true)} />;
       case 'health': return <Health data={data} connected={connected} />;
       case 'settings': return <Settings user={user} onUpdate={setUser} />;
       default: return null;

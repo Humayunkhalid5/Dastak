@@ -32,11 +32,13 @@ export const ROUTES = {
   companyCustomers: '/company/customers',
   companyAnalytics: '/company/analytics',
   companyChat: '/company/chat',
+  companyAi: '/company/ai',
+  companyTeam: '/company/team',
   companyDetails: '/company/details',
   companySettings: '/company/settings',
 };
 
-export const companyRoute = (id = 'pak-fleet-mobility') => `/customer/company/${id}`;
+export const companyRoute = (id = 'lahore-home-solutions-main') => `/customer/company/${id}`;
 
 // Service categories shown on the dashboard and Companies filter
 export const CATEGORIES = [

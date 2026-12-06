@@ -6,7 +6,7 @@ import { Alert, Spinner } from '../../../components/ui';
 const topics = ['Sales & demo', 'Company onboarding', 'Booking help', 'Billing', 'Partnership', 'General inquiry'];
 
 const channels = [
-  ['mail', 'Email', 'support@fleetos.com', 'mailto:support@fleetos.com'],
+  ['mail', 'Email', 'support@dastak.pk', 'mailto:support@dastak.pk'],
   ['call', 'Phone', '+92 42 3578 1234', 'tel:+924235781234'],
   ['location_on', 'Office', 'Gulberg III, Lahore, Pakistan', null],
 ];

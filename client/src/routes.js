@@ -31,6 +31,7 @@ export const Public = {
   About: page(() => import('./pages/public/About/About')),
   Contact: page(() => import('./pages/public/Contact/Contact')),
   CompanyRegister: page(() => import('./pages/public/CompanyRegister/CompanyRegister')),
+  JoinTeam: page(() => import('./pages/public/Join/JoinTeam')),
 };
 
 export const Customer = {
@@ -60,6 +61,8 @@ export const Company = {
   Analytics: page(() => import('./pages/company/Analytics/CompanyAnalytics')),
   Chat: page(() => import('./pages/company/Chat/CompanyChat')),
   Settings: page(() => import('./pages/company/Settings/CompanySettings')),
+  Assistant: page(() => import('./pages/company/Assistant/CompanyAssistant')),
+  Team: page(() => import('./pages/company/Team/CompanyTeam')),
   Profile: page(() => import('./pages/company/Details/CompanyDetails')),
 };
 

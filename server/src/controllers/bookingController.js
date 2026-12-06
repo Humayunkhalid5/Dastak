@@ -44,8 +44,8 @@ function bookingLocation(req, company, fulfillment) {
   // Pickup, in-store and remote jobs happen at (or from) the business itself.
   if (!fulfillmentOf(fulfillment).needsAddress) return company.location ? `${company.name} · ${company.location}` : company.name;
   const value = req.body.location;
-  if (typeof value === 'string' && value.trim()) return value.trim();
-  if (value && typeof value === 'object') return [value.address, value.area, value.city].filter(Boolean).join(', ');
+  if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 300);
+  if (value && typeof value === 'object') return [value.address, value.area, value.city].filter((part) => typeof part === 'string' && part.trim()).join(', ').slice(0, 300);
   return req.user.address || company.location;
 }
 
@@ -83,26 +83,30 @@ exports.createBooking = async (req, res) => {
   if (fulfillmentOf(fulfillment).needsAddress && req.user.role === 'customer' && !String(req.body.location?.address || req.body.location || req.user.address || '').trim()) {
     return res.status(400).json({ message: fulfillment === 'delivery' ? 'Add the delivery address' : 'Add the address where the work should happen' });
   }
-  const quantity = service.kind === 'product' ? Math.min(Math.max(Math.round(Number(req.body.quantity || 1)), 1), 999) : 1;
+  const wanted = Math.round(Number(req.body.quantity || 1));
+  const quantity = service.kind === 'product' ? Math.min(Math.max(Number.isFinite(wanted) ? wanted : 1, 1), 999) : 1;
   const fee = fulfillment === 'delivery' ? Number(company.deliveryFee || 0) : 0;
 
   const scheduledAt = parseScheduledAt(req.body);
   if (Number.isNaN(scheduledAt.getTime())) return res.status(400).json({ message: 'A valid booking date and time is required' });
   if (req.user.role === 'customer' && scheduledAt.getTime() < Date.now() - 15 * 60 * 1000) return res.status(400).json({ message: 'Choose a time in the future for this booking' });
-  const materials = Array.isArray(req.body.materials) ? req.body.materials.map((item) => ({
-    name: String(item.name || '').slice(0, 120),
-    quantity: Math.max(Number(item.quantity || 1), 1),
-    unitPrice: Math.max(Number(item.unitPrice || 0), 0),
+  // Only the business adds materials (with its own prices); a customer's request cannot change the bill.
+  const finite = (value, fallback, min, max) => { const number = Number(value); return Number.isFinite(number) ? Math.min(Math.max(number, min), max) : fallback; };
+  const materials = req.user.role === 'company' && Array.isArray(req.body.materials) ? req.body.materials.slice(0, 50).map((item) => ({
+    name: String(item?.name || '').slice(0, 120),
+    quantity: finite(item?.quantity || 1, 1, 1, 10_000),
+    unitPrice: finite(item?.unitPrice || 0, 0, 0, 10_000_000),
   })) : [];
   const materialsTotal = materials.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const serviceTotal = service.price * quantity;
   const tax = Math.round((serviceTotal + materialsTotal) * 0.085);
-  const customerName = req.user.role === 'customer' ? req.user.name : req.body.customerName;
-  const customerEmail = req.user.role === 'customer' ? req.user.email : req.body.customerEmail;
+  const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const customerName = req.user.role === 'customer' ? req.user.name : text(req.body.customerName, 80);
+  const customerEmail = req.user.role === 'customer' ? req.user.email : text(req.body.customerEmail, 254);
   if (!customerName) return res.status(400).json({ message: 'Customer name is required' });
 
   const booking = await Booking.create({
-    reference: `FOS-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`,
+    reference: `DST-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`,
     customer: req.user.role === 'customer' ? req.user._id : null,
     company: company._id,
     service: service._id,
@@ -111,8 +115,8 @@ exports.createBooking = async (req, res) => {
     fulfillment: { type: fulfillment, fee },
     customerName,
     customerEmail: customerEmail || '',
-    customerPhone: req.user.role === 'customer' ? req.user.phone : req.body.customerPhone || '',
-    vehicle: req.body.vehicle || { label: req.body.vehicleLabel || '' },
+    customerPhone: req.user.role === 'customer' ? req.user.phone : text(req.body.customerPhone, 30),
+    vehicle: { label: text(req.body.vehicle?.label ?? req.body.vehicleLabel, 120), registration: text(req.body.vehicle?.registration, 40), make: text(req.body.vehicle?.make, 60), model: text(req.body.vehicle?.model, 60) },
     materials,
     pricing: { serviceTotal, materialsTotal, fee, tax, finalTotal: serviceTotal + materialsTotal + fee + tax },
     scheduledAt,
@@ -120,12 +124,23 @@ exports.createBooking = async (req, res) => {
     paymentMethod: ['cash', 'card'].includes(req.body.paymentMethod) ? req.body.paymentMethod : 'cash',
     paymentStatus: req.body.paymentMethod === 'card' ? 'pending' : 'unpaid',
     notes: String(req.body.notes || req.body.problemDetails || '').trim().slice(0, 2000),
-    ...(fulfillmentOf(fulfillment).needsAddress && Number.isFinite(Number(req.body.coordinates?.lat)) && Number.isFinite(Number(req.body.coordinates?.lng))
+    ...(fulfillmentOf(fulfillment).needsAddress && Math.abs(Number(req.body.coordinates?.lat)) <= 90 && Math.abs(Number(req.body.coordinates?.lng)) <= 180
       ? { tracking: { destination: { lat: Number(req.body.coordinates.lat), lng: Number(req.body.coordinates.lng), label: bookingLocation(req, company, fulfillment) } } }
       : {}),
     ...(idempotencyKey ? { idempotencyKey } : {}),
     statusHistory: [{ status: 'Pending', at: new Date(), byRole: req.user.role }],
   });
+
+  // Phase 6.6: no-show risk at booking time, stored as a label for later evaluation.
+  if (booking.customer) {
+    const [total, cancelled, noShows] = await Promise.all([
+      Booking.countDocuments({ customer: booking.customer, _id: { $ne: booking._id } }),
+      Booking.countDocuments({ customer: booking.customer, status: 'Cancelled' }),
+      Booking.countDocuments({ customer: booking.customer, 'outcome.noShow': true }),
+    ]);
+    const risk = require('../ml/forecast').noShowRisk(booking, { total, cancelled, noShows });
+    await Booking.updateOne({ _id: booking._id }, { $set: { 'outcome.noShowRisk': risk.score } });
+  }
 
   await Customer.findOneAndUpdate(
     { company: company._id, email: String(customerEmail || '').toLowerCase() },
@@ -151,12 +166,21 @@ exports.createBooking = async (req, res) => {
 };
 
 exports.getMyBookings = async (req, res) => {
-  const bookings = await Booking.find(accessFilter(req))
+  // Newest first, capped so very large accounts stay fast (Phase 5.11).
+  // ?limit= up to 2000; ?before=<ISO date> pages further back.
+  const limit = Math.min(2000, Math.max(1, Number.parseInt(req.query.limit, 10) || 1000));
+  const filter = accessFilter(req);
+  const before = req.query.before ? new Date(String(req.query.before)) : null;
+  if (before && !Number.isNaN(before.getTime())) filter.createdAt = { $lt: before };
+  const bookings = await Booking.find(filter)
     .populate('company', 'name slug logo city phone')
     .populate('technician', 'name phone status avatar skills rating')
     .sort({ createdAt: -1 })
+    .limit(limit + 1)
     .lean();
-  return res.json({ bookings });
+  const hasMore = bookings.length > limit;
+  if (hasMore) bookings.length = limit;
+  return res.json({ bookings, hasMore, nextBefore: hasMore ? bookings[bookings.length - 1].createdAt : null });
 };
 
 exports.getBooking = async (req, res) => {

@@ -1,0 +1,1659 @@
+{
+  "database": "dastak",
+  "generatedFrom": "server/src/models",
+  "note": "Structure only. No records or credentials. Create a database from it with: npm --prefix server run db:setup",
+  "collections": {
+    "auditevents": {
+      "model": "AuditEvent",
+      "timestamps": true,
+      "fields": {
+        "actor": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "User"
+        },
+        "action": {
+          "type": "String",
+          "required": true
+        },
+        "targetType": {
+          "type": "String",
+          "required": true
+        },
+        "targetId": {
+          "type": "ObjectId",
+          "required": true
+        },
+        "reason": {
+          "type": "String",
+          "required": true
+        },
+        "metadata": {
+          "type": "Mixed"
+        },
+        "requestId": {
+          "type": "String",
+          "default": ""
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "action": 1
+          }
+        }
+      ]
+    },
+    "bookings": {
+      "model": "Booking",
+      "timestamps": true,
+      "fields": {
+        "reference": {
+          "type": "String",
+          "required": true,
+          "unique": true
+        },
+        "customer": {
+          "type": "ObjectId",
+          "ref": "User",
+          "default": null
+        },
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "service": {
+          "type": "ObjectId",
+          "ref": "Service",
+          "default": null
+        },
+        "serviceSnapshot.name": {
+          "type": "String",
+          "required": true
+        },
+        "serviceSnapshot.category": {
+          "type": "String",
+          "default": ""
+        },
+        "serviceSnapshot.price": {
+          "type": "Number",
+          "required": true,
+          "min": 0
+        },
+        "serviceSnapshot.kind": {
+          "type": "String",
+          "default": "service"
+        },
+        "serviceSnapshot.unit": {
+          "type": "String",
+          "default": ""
+        },
+        "technician": {
+          "type": "ObjectId",
+          "ref": "Technician",
+          "default": null
+        },
+        "customerName": {
+          "type": "String",
+          "required": true
+        },
+        "customerPhone": {
+          "type": "String",
+          "default": ""
+        },
+        "customerEmail": {
+          "type": "String",
+          "default": ""
+        },
+        "vehicle.label": {
+          "type": "String",
+          "default": ""
+        },
+        "vehicle.registration": {
+          "type": "String",
+          "default": ""
+        },
+        "vehicle.make": {
+          "type": "String",
+          "default": ""
+        },
+        "vehicle.model": {
+          "type": "String",
+          "default": ""
+        },
+        "materials": {
+          "type": "Array",
+          "items": "Embedded",
+          "fields": {
+            "name": {
+              "type": "String"
+            },
+            "quantity": {
+              "type": "Number"
+            },
+            "unitPrice": {
+              "type": "Number"
+            },
+            "_id": {
+              "type": "ObjectId"
+            }
+          }
+        },
+        "quantity": {
+          "type": "Number",
+          "default": 1,
+          "min": 1,
+          "max": 999
+        },
+        "fulfillment.type": {
+          "type": "String",
+          "enum": [
+            "onsite",
+            "delivery",
+            "pickup",
+            "instore",
+            "remote"
+          ],
+          "default": "onsite"
+        },
+        "fulfillment.fee": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "pricing.serviceTotal": {
+          "type": "Number",
+          "default": 0
+        },
+        "pricing.materialsTotal": {
+          "type": "Number",
+          "default": 0
+        },
+        "pricing.fee": {
+          "type": "Number",
+          "default": 0
+        },
+        "pricing.tax": {
+          "type": "Number",
+          "default": 0
+        },
+        "pricing.finalTotal": {
+          "type": "Number",
+          "default": 0
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "Pending",
+            "Assigned",
+            "En Route",
+            "Arrived",
+            "In Progress",
+            "Completed",
+            "Paid",
+            "Cancelled"
+          ],
+          "default": "Pending"
+        },
+        "statusHistory": {
+          "type": "Array",
+          "items": "Embedded",
+          "fields": {
+            "status": {
+              "type": "String",
+              "enum": [
+                "Pending",
+                "Assigned",
+                "En Route",
+                "Arrived",
+                "In Progress",
+                "Completed",
+                "Paid",
+                "Cancelled"
+              ]
+            },
+            "at": {
+              "type": "Date"
+            },
+            "byRole": {
+              "type": "String"
+            },
+            "note": {
+              "type": "String"
+            },
+            "_id": {
+              "type": "ObjectId"
+            }
+          }
+        },
+        "scheduledAt": {
+          "type": "Date",
+          "required": true
+        },
+        "location": {
+          "type": "String",
+          "required": true
+        },
+        "paymentMethod": {
+          "type": "String",
+          "enum": [
+            "cash",
+            "card",
+            "invoice"
+          ],
+          "default": "cash"
+        },
+        "paymentStatus": {
+          "type": "String",
+          "enum": [
+            "unpaid",
+            "pending",
+            "paid",
+            "failed"
+          ],
+          "default": "unpaid"
+        },
+        "cancellationReason": {
+          "type": "String",
+          "default": ""
+        },
+        "notes": {
+          "type": "String",
+          "default": "",
+          "maxlength": 2000
+        },
+        "idempotencyKey": {
+          "type": "String"
+        },
+        "tracking.lat": {
+          "type": "Number"
+        },
+        "tracking.lng": {
+          "type": "Number"
+        },
+        "tracking.destination.lat": {
+          "type": "Number"
+        },
+        "tracking.destination.lng": {
+          "type": "Number"
+        },
+        "tracking.destination.label": {
+          "type": "String"
+        },
+        "tracking.etaMinutes": {
+          "type": "Number"
+        },
+        "tracking.vehicleLabel": {
+          "type": "String"
+        },
+        "tracking.updatedAt": {
+          "type": "Date"
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "reference": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "customer": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "status": 1
+          }
+        },
+        {
+          "keys": {
+            "paymentStatus": 1
+          }
+        },
+        {
+          "keys": {
+            "customer": 1,
+            "idempotencyKey": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "chatmessages": {
+      "model": "ChatMessage",
+      "timestamps": true,
+      "fields": {
+        "booking": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Booking"
+        },
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "customer": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "User"
+        },
+        "sender": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "User"
+        },
+        "senderRole": {
+          "type": "String",
+          "required": true,
+          "enum": [
+            "customer",
+            "company"
+          ]
+        },
+        "text": {
+          "type": "String",
+          "required": true,
+          "maxlength": 2000
+        },
+        "readAt": {
+          "type": "Date",
+          "default": null
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "booking": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "customer": 1
+          }
+        },
+        {
+          "keys": {
+            "booking": 1,
+            "createdAt": -1
+          }
+        }
+      ]
+    },
+    "cities": {
+      "model": "City",
+      "timestamps": true,
+      "fields": {
+        "name": {
+          "type": "String",
+          "required": true
+        },
+        "province": {
+          "type": "String",
+          "required": true
+        },
+        "country": {
+          "type": "String",
+          "default": "Pakistan"
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "name": 1,
+            "province": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "companies": {
+      "model": "Company",
+      "timestamps": true,
+      "fields": {
+        "name": {
+          "type": "String",
+          "required": true,
+          "maxlength": 140
+        },
+        "slug": {
+          "type": "String",
+          "required": true,
+          "unique": true
+        },
+        "owner": {
+          "type": "ObjectId",
+          "ref": "User",
+          "default": null
+        },
+        "description": {
+          "type": "String",
+          "default": "",
+          "maxlength": 1200
+        },
+        "businessCategory": {
+          "type": "String",
+          "default": "field-services"
+        },
+        "fulfillmentOptions": {
+          "type": "Array",
+          "items": "String"
+        },
+        "deliveryFee": {
+          "type": "Number",
+          "default": 0,
+          "min": 0,
+          "max": 100000
+        },
+        "seedProfileVersion": {
+          "type": "Number",
+          "default": 0,
+          "hiddenByDefault": true
+        },
+        "registrationNumber": {
+          "type": "String",
+          "default": ""
+        },
+        "email": {
+          "type": "String",
+          "required": true
+        },
+        "phone": {
+          "type": "String",
+          "default": ""
+        },
+        "location": {
+          "type": "String",
+          "default": ""
+        },
+        "city": {
+          "type": "String",
+          "required": true
+        },
+        "province": {
+          "type": "String",
+          "default": ""
+        },
+        "country": {
+          "type": "String",
+          "default": "Pakistan"
+        },
+        "areas": {
+          "type": "Array",
+          "items": "String"
+        },
+        "logo": {
+          "type": "String",
+          "default": ""
+        },
+        "businessLicense.name": {
+          "type": "String",
+          "default": ""
+        },
+        "businessLicense.mimeType": {
+          "type": "String",
+          "default": ""
+        },
+        "businessLicense.size": {
+          "type": "Number",
+          "default": 0
+        },
+        "businessLicense.data": {
+          "type": "String",
+          "default": "",
+          "hiddenByDefault": true
+        },
+        "businessLicense.uploadedAt": {
+          "type": "Date",
+          "default": null
+        },
+        "heroImage": {
+          "type": "String",
+          "default": ""
+        },
+        "gallery": {
+          "type": "Array",
+          "items": "String"
+        },
+        "rating": {
+          "type": "Number",
+          "default": 0,
+          "min": 0,
+          "max": 5
+        },
+        "reviewCount": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "approvalStatus": {
+          "type": "String",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "suspended"
+          ],
+          "default": "pending"
+        },
+        "clientListed": {
+          "type": "Boolean",
+          "default": true
+        },
+        "approvalVersion": {
+          "type": "Number",
+          "default": 1
+        },
+        "approvedAt": {
+          "type": "Date",
+          "default": null
+        },
+        "locationCoordinates.type": {
+          "type": "String",
+          "enum": [
+            "Point"
+          ],
+          "default": "Point"
+        },
+        "locationCoordinates.coordinates": {
+          "type": "Array",
+          "items": "Number",
+          "default": [
+            73.0479,
+            33.6844
+          ]
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "slug": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "businessCategory": 1
+          }
+        },
+        {
+          "keys": {
+            "city": 1
+          }
+        },
+        {
+          "keys": {
+            "approvalStatus": 1
+          }
+        },
+        {
+          "keys": {
+            "clientListed": 1
+          }
+        },
+        {
+          "keys": {
+            "approvalStatus": 1,
+            "city": 1,
+            "rating": -1,
+            "updatedAt": -1,
+            "name": 1
+          }
+        },
+        {
+          "keys": {
+            "approvalStatus": 1,
+            "rating": -1,
+            "updatedAt": -1,
+            "name": 1
+          }
+        },
+        {
+          "keys": {
+            "locationCoordinates": "2dsphere"
+          }
+        }
+      ]
+    },
+    "customers": {
+      "model": "Customer",
+      "timestamps": true,
+      "fields": {
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "user": {
+          "type": "ObjectId",
+          "ref": "User",
+          "default": null
+        },
+        "customerId": {
+          "type": "String",
+          "required": true
+        },
+        "name": {
+          "type": "String",
+          "required": true
+        },
+        "email": {
+          "type": "String",
+          "default": ""
+        },
+        "phone": {
+          "type": "String",
+          "default": ""
+        },
+        "address": {
+          "type": "String",
+          "default": ""
+        },
+        "totalJobs": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "totalSpent": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "Active",
+            "Inactive"
+          ],
+          "default": "Active"
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1,
+            "customerId": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "inventories": {
+      "model": "Inventory",
+      "timestamps": true,
+      "fields": {
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "sku": {
+          "type": "String",
+          "required": true
+        },
+        "name": {
+          "type": "String",
+          "required": true
+        },
+        "category": {
+          "type": "String",
+          "default": "Spare Parts"
+        },
+        "quantity": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "reorderLevel": {
+          "type": "Number",
+          "default": 5,
+          "min": 0
+        },
+        "unitCost": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "unitPrice": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "unit": {
+          "type": "String",
+          "default": "Units"
+        },
+        "warehouse": {
+          "type": "String",
+          "default": "Main"
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1,
+            "sku": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "invoices": {
+      "model": "Invoice",
+      "timestamps": true,
+      "fields": {
+        "invoiceNumber": {
+          "type": "String",
+          "required": true,
+          "unique": true
+        },
+        "booking": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Booking"
+        },
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "customer": {
+          "type": "ObjectId",
+          "ref": "User",
+          "default": null
+        },
+        "customerName": {
+          "type": "String",
+          "required": true
+        },
+        "customerEmail": {
+          "type": "String",
+          "default": ""
+        },
+        "customerPhone": {
+          "type": "String",
+          "default": ""
+        },
+        "serviceName": {
+          "type": "String",
+          "required": true
+        },
+        "laborFee": {
+          "type": "Number",
+          "required": true,
+          "min": 0
+        },
+        "materialsCost": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "travelFee": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "subtotal": {
+          "type": "Number",
+          "required": true,
+          "min": 0
+        },
+        "taxAmount": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "discountAmount": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "netTotal": {
+          "type": "Number",
+          "required": true,
+          "min": 0
+        },
+        "paymentStatus": {
+          "type": "String",
+          "enum": [
+            "unpaid",
+            "pending",
+            "paid",
+            "cancelled"
+          ],
+          "default": "paid"
+        },
+        "paymentMethod": {
+          "type": "String",
+          "enum": [
+            "cash",
+            "card",
+            "invoice"
+          ],
+          "default": "cash"
+        },
+        "issuedAt": {
+          "type": "Date"
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "invoiceNumber": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "booking": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "customer": 1
+          }
+        },
+        {
+          "keys": {
+            "paymentStatus": 1
+          }
+        }
+      ]
+    },
+    "notifications": {
+      "model": "Notification",
+      "timestamps": true,
+      "fields": {
+        "recipientUser": {
+          "type": "ObjectId",
+          "ref": "User",
+          "default": null
+        },
+        "recipientCompany": {
+          "type": "ObjectId",
+          "ref": "Company",
+          "default": null
+        },
+        "title": {
+          "type": "String",
+          "required": true
+        },
+        "message": {
+          "type": "String",
+          "required": true
+        },
+        "type": {
+          "type": "String",
+          "enum": [
+            "booking",
+            "dispatch",
+            "status_change",
+            "invoice",
+            "review",
+            "system"
+          ],
+          "default": "booking"
+        },
+        "referenceId": {
+          "type": "String",
+          "default": ""
+        },
+        "link": {
+          "type": "String",
+          "default": ""
+        },
+        "read": {
+          "type": "Boolean",
+          "default": false
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "recipientUser": 1
+          }
+        },
+        {
+          "keys": {
+            "recipientCompany": 1
+          }
+        },
+        {
+          "keys": {
+            "type": 1
+          }
+        },
+        {
+          "keys": {
+            "read": 1
+          }
+        }
+      ]
+    },
+    "payments": {
+      "model": "Payment",
+      "timestamps": true,
+      "fields": {
+        "reference": {
+          "type": "String",
+          "required": true,
+          "unique": true
+        },
+        "booking": {
+          "type": "ObjectId",
+          "required": true,
+          "unique": true,
+          "ref": "Booking"
+        },
+        "customer": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "User"
+        },
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "amount": {
+          "type": "Number",
+          "required": true,
+          "min": 0
+        },
+        "method": {
+          "type": "String",
+          "required": true,
+          "enum": [
+            "cash",
+            "card",
+            "invoice"
+          ]
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "pending",
+            "recorded",
+            "failed",
+            "refunded"
+          ],
+          "default": "pending"
+        },
+        "recordedAt": {
+          "type": "Date",
+          "default": null
+        },
+        "provider": {
+          "type": "String",
+          "enum": [
+            "manual",
+            "stripe"
+          ],
+          "default": "manual"
+        },
+        "providerSessionId": {
+          "type": "String",
+          "default": ""
+        },
+        "providerPaymentIntentId": {
+          "type": "String",
+          "default": ""
+        },
+        "idempotencyKey": {
+          "type": "String"
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "reference": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "booking": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "customer": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "status": 1
+          }
+        },
+        {
+          "keys": {
+            "providerSessionId": 1
+          }
+        },
+        {
+          "keys": {
+            "customer": 1,
+            "idempotencyKey": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "reviews": {
+      "model": "Review",
+      "timestamps": true,
+      "fields": {
+        "customer": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "User"
+        },
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "booking": {
+          "type": "ObjectId",
+          "required": true,
+          "unique": true,
+          "ref": "Booking"
+        },
+        "rating": {
+          "type": "Number",
+          "required": true,
+          "min": 1,
+          "max": 5
+        },
+        "comment": {
+          "type": "String",
+          "required": true,
+          "maxlength": 1000
+        },
+        "reply.text": {
+          "type": "String"
+        },
+        "reply.repliedAt": {
+          "type": "Date"
+        },
+        "published": {
+          "type": "Boolean",
+          "default": true
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "customer": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "booking": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "services": {
+      "model": "Service",
+      "timestamps": true,
+      "fields": {
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "serviceId": {
+          "type": "String",
+          "required": true
+        },
+        "name": {
+          "type": "String",
+          "required": true
+        },
+        "category": {
+          "type": "String",
+          "default": "Mechanical"
+        },
+        "price": {
+          "type": "Number",
+          "required": true,
+          "min": 0
+        },
+        "durationMinutes": {
+          "type": "Number",
+          "default": 60,
+          "min": 15
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "Active",
+            "Inactive"
+          ],
+          "default": "Active"
+        },
+        "kind": {
+          "type": "String",
+          "enum": [
+            "service",
+            "product"
+          ],
+          "default": "service"
+        },
+        "unit": {
+          "type": "String",
+          "default": "",
+          "maxlength": 40
+        },
+        "description": {
+          "type": "String",
+          "default": "",
+          "maxlength": 800
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1,
+            "serviceId": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "status": 1,
+            "category": 1,
+            "name": 1,
+            "company": 1
+          }
+        }
+      ]
+    },
+    "supportrequests": {
+      "model": "SupportRequest",
+      "timestamps": true,
+      "fields": {
+        "createdBy": {
+          "type": "ObjectId",
+          "ref": "User",
+          "default": null
+        },
+        "contactName": {
+          "type": "String",
+          "default": "",
+          "maxlength": 120
+        },
+        "contactEmail": {
+          "type": "String",
+          "default": "",
+          "maxlength": 200
+        },
+        "topic": {
+          "type": "String",
+          "default": "General inquiry",
+          "maxlength": 60
+        },
+        "subject": {
+          "type": "String",
+          "required": true,
+          "maxlength": 160
+        },
+        "message": {
+          "type": "String",
+          "required": true,
+          "maxlength": 4000
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "open",
+            "resolved"
+          ],
+          "default": "open"
+        },
+        "resolution": {
+          "type": "String",
+          "default": ""
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "status": 1
+          }
+        }
+      ]
+    },
+    "technicians": {
+      "model": "Technician",
+      "timestamps": true,
+      "fields": {
+        "company": {
+          "type": "ObjectId",
+          "required": true,
+          "ref": "Company"
+        },
+        "techId": {
+          "type": "String",
+          "required": true
+        },
+        "name": {
+          "type": "String",
+          "required": true
+        },
+        "role": {
+          "type": "String",
+          "default": "Specialist"
+        },
+        "phone": {
+          "type": "String",
+          "default": ""
+        },
+        "email": {
+          "type": "String",
+          "default": ""
+        },
+        "rating": {
+          "type": "Number",
+          "default": 0,
+          "min": 0,
+          "max": 5
+        },
+        "experienceYears": {
+          "type": "Number",
+          "default": 1,
+          "min": 0
+        },
+        "skills": {
+          "type": "Array",
+          "items": "String"
+        },
+        "workloadCapacity": {
+          "type": "Number",
+          "default": 5,
+          "min": 1
+        },
+        "completedJobsCount": {
+          "type": "Number",
+          "default": 0,
+          "min": 0
+        },
+        "onTimeRate": {
+          "type": "Number",
+          "default": 100,
+          "min": 0,
+          "max": 100
+        },
+        "averageCompletionMinutes": {
+          "type": "Number",
+          "default": 45,
+          "min": 10
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "Available",
+            "On Job",
+            "En Route",
+            "Off Duty"
+          ],
+          "default": "Available"
+        },
+        "avatar": {
+          "type": "String",
+          "default": ""
+        },
+        "currentLocation.lat": {
+          "type": "Number"
+        },
+        "currentLocation.lng": {
+          "type": "Number"
+        },
+        "currentLocation.label": {
+          "type": "String"
+        },
+        "locationCoordinates.type": {
+          "type": "String",
+          "enum": [
+            "Point"
+          ],
+          "default": "Point"
+        },
+        "locationCoordinates.coordinates": {
+          "type": "Array",
+          "items": "Number",
+          "default": [
+            73.0479,
+            33.6844
+          ]
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "status": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1,
+            "techId": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "locationCoordinates": "2dsphere"
+          }
+        }
+      ]
+    },
+    "users": {
+      "model": "User",
+      "timestamps": true,
+      "fields": {
+        "name": {
+          "type": "String",
+          "required": true,
+          "maxlength": 100
+        },
+        "email": {
+          "type": "String",
+          "required": true,
+          "unique": true
+        },
+        "password": {
+          "type": "String",
+          "required": true,
+          "hiddenByDefault": true
+        },
+        "role": {
+          "type": "String",
+          "enum": [
+            "customer",
+            "company",
+            "super-admin"
+          ],
+          "default": "customer"
+        },
+        "company": {
+          "type": "ObjectId",
+          "ref": "Company",
+          "default": null
+        },
+        "phone": {
+          "type": "String",
+          "default": ""
+        },
+        "address": {
+          "type": "String",
+          "default": ""
+        },
+        "city": {
+          "type": "String",
+          "default": ""
+        },
+        "avatar": {
+          "type": "String",
+          "default": ""
+        },
+        "plan": {
+          "type": "String",
+          "default": "Free Member"
+        },
+        "googleId": {
+          "type": "String",
+          "unique": true
+        },
+        "linkedinId": {
+          "type": "String",
+          "unique": true
+        },
+        "status": {
+          "type": "String",
+          "enum": [
+            "active",
+            "suspended"
+          ],
+          "default": "active"
+        },
+        "sessionVersion": {
+          "type": "Number",
+          "default": 1
+        },
+        "lastLoginAt": {
+          "type": "Date",
+          "default": null
+        },
+        "bookingDraft": {
+          "type": "Mixed",
+          "default": null,
+          "hiddenByDefault": true
+        },
+        "_id": {
+          "type": "ObjectId"
+        },
+        "createdAt": {
+          "type": "Date"
+        },
+        "updatedAt": {
+          "type": "Date"
+        }
+      },
+      "indexes": [
+        {
+          "keys": {
+            "email": 1
+          },
+          "unique": true
+        },
+        {
+          "keys": {
+            "role": 1
+          }
+        },
+        {
+          "keys": {
+            "company": 1
+          }
+        },
+        {
+          "keys": {
+            "googleId": 1
+          },
+          "unique": true,
+          "sparse": true
+        },
+        {
+          "keys": {
+            "linkedinId": 1
+          },
+          "unique": true,
+          "sparse": true
+        },
+        {
+          "keys": {
+            "status": 1
+          }
+        }
+      ]
+    }
+  }
+}
