@@ -11,7 +11,8 @@ const { validateLogo, validateBusinessLicense, validateAvatar } = require('../ut
 const { storeUpload } = require('../utils/storage');
 const { broadcastPlatform } = require('../socket');
 const { coverImageFor } = require('../data/coverImages');
-const { passwordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName } = require('../utils/credentials');
+const { normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName } = require('../utils/credentials');
+const { newPasswordProblem } = require('../utils/breachedPassword');
 
 function publicUser(user) {
   const data = user.toJSON ? user.toJSON() : { ...user };
@@ -150,7 +151,7 @@ exports.register = async (req, res) => {
     || (role === 'company' ? businessNameProblem(companyName, 'Company name') : null)
     || phoneProblem(phone)
     || ([address, city, description, registrationNumber].some((value) => value !== undefined && value !== null && typeof value !== 'string') ? 'Some fields have an invalid format' : null)
-    || passwordProblem(password, { email: cleanEmail, name: personName });
+    || await newPasswordProblem(password, { email: cleanEmail, name: personName });
   if (problem) return res.status(400).json({ message: problem });
   if (await User.exists({ email: cleanEmail })) return res.status(409).json({ message: 'An account with this email already exists' });
 
@@ -327,7 +328,7 @@ exports.updateProfile = async (req, res) => {
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   if (!String(newPassword || '').length) return res.status(400).json({ message: 'Enter a new password' });
-  const weak = passwordProblem(newPassword, { email: req.user.email, name: req.user.name });
+  const weak = await newPasswordProblem(newPassword, { email: req.user.email, name: req.user.name });
   if (weak) return res.status(400).json({ message: weak });
   if (String(newPassword) === String(currentPassword)) return res.status(400).json({ message: 'Choose a password different from the current one' });
   const user = await User.findById(req.user._id).select('+password');

@@ -12,16 +12,17 @@
 // marked active when it beats the heuristic.
 const eta = require('./eta');
 const duration = require('./duration');
+const dispatchRank = require('./dispatchRank');
 const logger = require('../utils/logger');
 
-const cache = { eta: null, duration: null, loadedAt: 0 };
+const cache = { eta: null, duration: null, dispatch: null, loadedAt: 0 };
 const mode = (env = process.env) => (['live', 'off'].includes(env.ML_MODE) ? env.ML_MODE : 'shadow');
 
 async function load() {
   try {
     const MlModel = require('../models/MlModel');
-    const [etaModel, durationModel] = await Promise.all(['eta', 'duration'].map((name) => MlModel.findOne({ name, active: true }).sort({ trainedAt: -1 }).lean()));
-    cache.eta = etaModel; cache.duration = durationModel; cache.loadedAt = Date.now();
+    const [etaModel, durationModel, dispatchModel] = await Promise.all(['eta', 'duration', 'dispatch'].map((name) => MlModel.findOne({ name, active: true }).sort({ trainedAt: -1 }).lean()));
+    cache.eta = etaModel; cache.duration = durationModel; cache.dispatch = dispatchModel; cache.loadedAt = Date.now();
   } catch (error) {
     logger.warn({ err: error.message }, 'could not load ML models');
   }
@@ -47,6 +48,13 @@ function durationFor({ company, service, technician, plannedMin }) {
   return duration.predict(cache.duration.params, { company: String(company), service, technician: technician && String(technician), plannedMin });
 }
 
+/** 6.3: learned probability (0-100) that an assignment ends well, or null without an active model. */
+function dispatchScore(breakdown) {
+  refreshIfStale();
+  if (mode() === 'off' || !cache.dispatch) return null;
+  return dispatchRank.predict(cache.dispatch.params, breakdown);
+}
+
 /** Pull labelled jobs from bookings. */
 async function trainingData({ since } = {}) {
   const Booking = require('../models/Booking');
@@ -55,8 +63,19 @@ async function trainingData({ since } = {}) {
   if (since) match.createdAt = { $gte: since };
   const rows = await Booking.find(match).select('company service technician serviceSnapshot.name location outcome createdAt').lean();
   const planned = new Map((await Service.find({ _id: { $in: rows.map((row) => row.service).filter(Boolean) } }).select('durationMinutes').lean()).map((s) => [String(s._id), s.durationMinutes]));
+  // 6.3: every assignment with recorded sub-scores that has finished (or was cancelled after assignment).
+  const assigned = await Booking.find({ 'outcome.dispatchFeatures.skillMatchScore': { $exists: true }, status: { $in: ['Completed', 'Paid', 'Cancelled'] }, ...(since ? { createdAt: { $gte: since } } : {}) })
+    .select('status outcome createdAt').lean();
+  const Review = require('../models/Review');
+  const ratings = new Map((await Review.find({ booking: { $in: assigned.map((row) => row._id) } }).select('booking rating').lean()).map((review) => [String(review.booking), review.rating]));
+  const dispatch = assigned.map((row) => ({
+    breakdown: row.outcome.dispatchFeatures,
+    label: dispatchRank.labelOutcome({ status: row.status, rating: ratings.get(String(row._id)), actualTravelMin: row.outcome.actualTravelMin, etaPredictedMin: row.outcome.etaPredictedMin, cancelledAfterAssign: row.status === 'Cancelled' && Boolean(row.outcome.dispatchedAt) && !row.outcome.noShow }),
+    at: new Date(row.outcome.dispatchedAt || row.createdAt),
+  })).filter((row) => row.label != null);
   const cityOf = (location) => String(location || '').split(',').map((part) => part.trim()).filter(Boolean).pop() || '';
   return {
+    dispatch,
     eta: rows.filter((row) => Number.isFinite(row.outcome?.actualTravelMin) && Number.isFinite(row.outcome?.distanceKm))
       .map((row) => ({ distanceKm: row.outcome.distanceKm, actualTravelMin: row.outcome.actualTravelMin, at: new Date(row.outcome.enRouteAt || row.outcome.dispatchedAt || row.createdAt), city: cityOf(row.location) })),
     duration: rows.filter((row) => Number.isFinite(row.outcome?.actualDurationMin))
@@ -69,7 +88,7 @@ async function trainAll({ minSamples = Number(process.env.ML_MIN_SAMPLES) || 200
   const MlModel = require('../models/MlModel');
   const data = await trainingData();
   const reports = {};
-  for (const [name, module] of [['eta', eta], ['duration', duration]]) {
+  for (const [name, module] of [['eta', eta], ['duration', duration], ['dispatch', dispatchRank]]) {
     const samples = data[name];
     const report = { ...module.evaluate(samples), samples: samples.length };
     const better = report.maeModel != null && report.maeBaseline != null && report.maeModel < report.maeBaseline;
@@ -108,4 +127,4 @@ function startTrainingScheduler() {
   timer.unref?.();
 }
 
-module.exports = { mode, load, etaFor, durationFor, trainingData, trainAll, startTrainingScheduler, _cache: cache };
+module.exports = { mode, load, etaFor, durationFor, dispatchScore, trainingData, trainAll, startTrainingScheduler, _cache: cache };

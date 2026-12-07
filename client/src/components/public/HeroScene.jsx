@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // A small 3D city: jobs appear as pins, a service van drives the roads to each
-// one and the pin turns green on arrival. Drag to turn the city.
+// one and the pin turns blue on arrival. Drag to turn the city.
 
+// Only the owner's palette (#1F365D, #005A9C, #60C1E5, #A0E0EF) and its tints.
 const PALETTES = {
   light: {
-    road: 0xdfe7f3, block: 0xffffff, buildings: [0xffffff, 0xf4f8ff, 0xe8f0fd, 0xdce8fb], tower: 0x2563eb, towerEmissive: 0x000000,
-    tree: 0x34d399, route: 0x93b4f5, trail: 0x2563eb, van: 0x0891b2, pending: 0xf59e0b, done: 0x10b981, beacon: 0x2563eb,
-    sky: 0xffffff, ground: 0xb9c8e2, hemi: 1.6, sun: 2.2,
+    road: 0xdbe9f4, block: 0xffffff, buildings: [0xffffff, 0xf3f8fc, 0xe6f3fa, 0xd6ecf6], tower: 0x005a9c, towerEmissive: 0x000000,
+    tree: 0x60c1e5, route: 0xa0e0ef, trail: 0x005a9c, van: 0x1f365d, pending: 0x60c1e5, done: 0x005a9c, beacon: 0x005a9c,
+    sky: 0xffffff, ground: 0xa0e0ef, hemi: 1.6, sun: 2.2,
   },
   dark: {
-    road: 0x0d182b, block: 0x1a2a46, buildings: [0x243759, 0x2b4170, 0x334b7c, 0x22355a], tower: 0x3e74e8, towerEmissive: 0x1d4ed8,
-    tree: 0x10b981, route: 0x284b8a, trail: 0x60a5fa, van: 0x22d3ee, pending: 0xfbbf24, done: 0x34d399, beacon: 0x60a5fa,
-    sky: 0xa9c1ff, ground: 0x0b1424, hemi: 1.15, sun: 1.7,
+    road: 0x07101e, block: 0x132540, buildings: [0x1f365d, 0x22406b, 0x284a7a, 0x1a2f52], tower: 0x005a9c, towerEmissive: 0x005a9c,
+    tree: 0x60c1e5, route: 0x1f365d, trail: 0x60c1e5, van: 0xa0e0ef, pending: 0x60c1e5, done: 0xa0e0ef, beacon: 0x60c1e5,
+    sky: 0xa0e0ef, ground: 0x07101e, hemi: 1.15, sun: 1.7,
   },
 };
 

@@ -6,6 +6,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './en.json';
 import ur from './ur.json';
+import { setPageLanguage } from './domTranslate';
 
 export const LANGUAGES = [
   { code: 'en', label: 'English', dir: 'ltr' },
@@ -40,7 +41,14 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false }, // React already escapes
   returnNull: false,
 });
-applyDocumentLanguage(i18n.language);
-i18n.on('languageChanged', applyDocumentLanguage);
+// Screens written in plain English get their Urdu from ur-ui.json, loaded only when needed.
+const loadWords = () => import('./ur-ui.json');
+function onLanguage(code) {
+  applyDocumentLanguage(code);
+  setPageLanguage(code, loadWords).catch(() => { /* stays in English */ });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => onLanguage(i18n.language));
+else onLanguage(i18n.language);
+i18n.on('languageChanged', onLanguage);
 
 export default i18n;

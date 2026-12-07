@@ -5,13 +5,14 @@ const { hashPassword } = require('../utils/passwords');
 const connectDB = require('../config/db');
 const User = require('../models/User');
 
-const strongPassword = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+const { passwordProblem } = require('../utils/credentials');
 
 async function setAdminCredentials() {
   const email = String(process.env.SUPER_ADMIN_EMAIL || '').toLowerCase().trim();
   const password = String(process.env.SUPER_ADMIN_PASSWORD || '');
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Set a valid SUPER_ADMIN_EMAIL environment variable');
-  if (!strongPassword.test(password)) throw new Error('SUPER_ADMIN_PASSWORD must have 8+ characters with at least one letter and one number');
+  const weak = passwordProblem(password, { email });
+  if (weak) throw new Error(`SUPER_ADMIN_PASSWORD: ${weak}`);
 
   const connection = await connectDB();
   try {

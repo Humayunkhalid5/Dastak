@@ -81,8 +81,8 @@ export default function LiveJobCard({ className = '' }) {
   return (
     <article ref={cardRef} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} className={`job-card ${className}`} aria-label="Sample booking moving through the Dastak job lifecycle">
       <header className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-3">
-        <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-success-fg">
-          <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-success" /></span>
+        <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent-fg">
+          <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-accent" /></span>
           Live job
         </span>
         <span className="flex items-center gap-2">
@@ -148,7 +148,7 @@ export default function LiveJobCard({ className = '' }) {
         </ul>
       </div>
 
-      <footer className={`flex items-center gap-3 border-t border-line/80 px-5 py-3 text-[12.5px] transition-colors duration-500 ${status === 'Paid' ? 'bg-success-soft text-success-fg' : 'text-muted'}`}>
+      <footer className={`flex items-center gap-3 border-t border-line/80 px-5 py-3 text-[12.5px] transition-colors duration-500 ${status === 'Paid' ? 'bg-brand-soft text-brand-fg' : 'text-muted'}`}>
         <span className="material-symbols-outlined text-[17px]">{status === 'Paid' ? 'receipt_long' : 'timelapse'}</span>
         <span className="truncate font-medium">{status === 'Paid' ? 'Closed · rated 5★' : 'Job progress'}</span>
         <span className="ml-auto h-1.5 w-24 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-gradient-to-r from-brand to-accent transition-[width] duration-300" style={{ width: `${overall}%` }} /></span>

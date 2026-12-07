@@ -10,6 +10,7 @@ export default function LanguageToggle() {
       type="button"
       className="btn btn-ghost btn-sm"
       lang={urdu ? 'en' : 'ur'}
+      translate="no"
       title={t('language.switch')}
       aria-label={urdu ? t('language.toEnglish') : t('language.toUrdu')}
       onClick={() => setLanguage(urdu ? 'en' : 'ur')}

@@ -10,6 +10,7 @@
 
 const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 128;
+const PASSPHRASE_MIN = 16; // from this length a passphrase of plain words is fine, like modern sites
 
 // Common passwords and the words people build them from, Pakistan included.
 // Checked against the whole password and its "core" (leetspeak undone,
@@ -44,7 +45,7 @@ function passwordProblem(password, { email = '', name = '' } = {}) {
   if (password.length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters for your password`;
   if (/^\s|\s$/.test(password)) return 'Your password cannot start or end with a space';
   if ([...password].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return 'Your password contains characters that cannot be typed';
-  if (!/\p{L}/u.test(password) || !/[\p{N}\p{P}\p{S}]/u.test(password)) return 'Use letters together with at least one number or symbol';
+  if (password.length < PASSPHRASE_MIN && (!/\p{L}/u.test(password) || !/[\p{N}\p{P}\p{S}]/u.test(password))) return 'Use letters together with at least one number or symbol';
   if (/(.)\1{3,}/u.test(password)) return 'Avoid repeating the same character four or more times';
   const lower = password.toLowerCase();
   // "Lahore@2024" → "lahore", "P@ssw0rd123!" → "p@ssw0rd" → "password"
@@ -122,4 +123,4 @@ function phoneProblem(value, { required = false } = {}) {
   return null;
 }
 
-module.exports = { passwordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName, PASSWORD_MIN, PASSWORD_MAX };
+module.exports = { passwordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName, PASSWORD_MIN, PASSWORD_MAX, PASSPHRASE_MIN };

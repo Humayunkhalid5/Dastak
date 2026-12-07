@@ -1,5 +1,13 @@
 const DEFAULT_FROM = 'Dastak <onboarding@resend.dev>';
 
+/** Public site address, used for links and the logo image in emails. */
+const clientOrigin = () => String(process.env.CLIENT_ORIGIN || process.env.CORS_ORIGINS || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '');
+
+/** Wraps email content in the Dastak header (3D mark + name) and brand colours. */
+function brandEmail(inner) {
+  return `<div style="background:#F3F8FC;padding:24px 12px"><div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;background:#ffffff;border:1px solid #DBE7F2;border-radius:16px;overflow:hidden;color:#11213A"><div style="background:#1F365D;padding:16px 24px"><img src="${clientOrigin()}/logo-192.png" width="36" height="36" alt="" style="vertical-align:middle;background:#F3F8FC;border-radius:10px"><span style="vertical-align:middle;margin-left:10px;font-size:20px;font-weight:700;color:#ffffff">Dastak</span></div><div style="padding:28px 24px">${inner}</div></div></div>`;
+}
+
 /** Escape user-supplied text (business names, notes) before it goes into an email's HTML. */
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
@@ -31,8 +39,8 @@ async function sendCompanyDecisionEmail(company, status) {
   return sendEmail({
     to: company.email,
     subject,
-    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#0f172a"><h1 style="font-size:24px">${headline}</h1><p>Hello ${escapeHtml(company.name)},</p><p style="line-height:1.7;color:#475569">${detail}</p><p style="margin-top:28px;color:#64748b">Dastak Operations</p></div>`,
+    html: brandEmail(`<h1 style="font-size:22px;margin:0 0 12px;color:#1F365D">${headline}</h1><p>Hello ${escapeHtml(company.name)},</p><p style="line-height:1.7;color:#374C6B">${detail}</p><p style="margin-top:28px;color:#506480">Dastak Operations</p>`),
   });
 }
 
-module.exports = { sendEmail, sendCompanyDecisionEmail, escapeHtml };
+module.exports = { sendEmail, sendCompanyDecisionEmail, escapeHtml, brandEmail, clientOrigin };

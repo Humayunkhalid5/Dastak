@@ -28,7 +28,7 @@ When a customer messages a business (merchant, SME, service provider) over Dasta
 
 ## Where AI integration starts
 
-**Status (2026-12-06): Phases 0–4 are built and tested on the free stack; AI answers switch on when `GROQ_API_KEY` and `AI_ENABLED=true` are added to `server/.env`.** Without a key everything still works: customers get the away message, the Copilot uses its keyword mode, and the owner's test console shows what the assistant would read. Phase 5 (plans, Super Admin AI console, teams, privacy, WhatsApp webhook, CI security gates, load test) and the Phase 6 data foundation with first predictive models (shadow mode) are built too; WhatsApp needs Meta keys, and 5.1 tracing, 5.4 billing invoices and 5.7 Urdu UI are still open. Each phase file has a Status section listing what was built and where.
+**Status (2026-12-07): Phases 0–6 are built and tested on the free stack; AI answers switch on when `GROQ_API_KEY` and `AI_ENABLED=true` are added to `server/.env`.** Without a key everything still works: customers get the away message, the Copilot uses its keyword mode, and the owner's test console shows what the assistant would read. Phase 5 (plans and plan invoices, Super Admin AI console, teams, privacy, tracing, Urdu UI, WhatsApp webhook, CI security gates, load test) and all of Phase 6 (ETA, duration, learned dispatch ranking, demand, reorder, no-show risk, trust & quality queue, review themes, pricing hints, customer recommendations) are built. WhatsApp needs Meta keys. The learned models stay on the heuristic until 200 real finished jobs beat it. Each phase file has a Status section listing what was built and where.
 
 AI integration starts at **[Phase 0](phases/PHASE-0-foundations.md)**, in this order:
 

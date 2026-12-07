@@ -37,6 +37,20 @@ export default function InsightsPanel() {
         </section>
 
         <section className="card">
+          <div className="card-header"><div><h2 className="card-title">Your prices vs similar businesses</h2><p className="text-[12.5px] text-subtle">Advice only: compared with other businesses in the same category. Nothing changes unless you edit a service.</p></div></div>
+          {(data.pricing || []).some((row) => row.position !== 'unknown') ? (
+            <ul className="divide-y divide-line">
+              {data.pricing.filter((row) => row.position !== 'unknown').slice(0, 8).map((row) => (
+                <li key={row.service} className="px-5 py-3 text-[13.5px] sm:px-6">
+                  <div className="flex items-baseline justify-between gap-3"><span className="font-medium">{row.service}</span><span className={`text-[12px] font-semibold ${row.position === 'above' ? 'text-warning-fg' : row.position === 'below' ? 'text-brand-fg' : 'text-subtle'}`}>{formatCurrency(row.price)}</span></div>
+                  <p className="text-[12px] text-subtle">{row.hint}</p>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState icon="sell" title="Not enough similar prices yet">Hints appear once at least three other businesses list the same kind of service.</EmptyState>}
+        </section>
+
+        <section className="card">
           <div className="card-header"><h2 className="card-title">Reorder soon</h2></div>
           {data.reorder.length ? (
             <ul className="divide-y divide-line">
