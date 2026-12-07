@@ -10,6 +10,7 @@ import { useFeedback } from '../../hooks/useFeedback';
 import Logo from '../ui/Logo';
 import { Avatar } from '../ui';
 import ThemeToggle from '../common/ThemeToggle';
+import LanguageToggle from '../common/LanguageToggle';
 import NotificationBell from '../common/NotificationBell';
 import CopilotDrawer from './CopilotDrawer';
 import AvailabilityPill from './AvailabilityPill';
@@ -194,6 +195,7 @@ export default function CompanyLayout({ children }) {
                 <span className="material-symbols-outlined icon-fill text-[18px]">auto_awesome</span>
                 <span className="hidden sm:inline">Copilot</span>
               </button>
+              <LanguageToggle />
               <NotificationBell />
               <ThemeToggle />
             </div>

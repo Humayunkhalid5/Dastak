@@ -13,6 +13,7 @@ const minSamples = index > 0 ? Number(process.argv[index + 1]) : undefined;
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/dastak');
   const reports = await ml.trainAll(minSamples ? { minSamples } : {});
   for (const [name, report] of Object.entries(reports)) {
+    if ("aucBaseline" in report) { console.log(`${name}: ${report.samples} labelled jobs · AUC heuristic ${report.aucBaseline ?? "—"} · model ${report.aucModel ?? "—"} (higher is better) · ${report.note}`); continue; }
     console.log(`${name}: ${report.samples} labelled jobs · MAE heuristic ${report.maeBaseline ?? '—'} min · model ${report.maeModel ?? '—'} min · ${report.note}`);
   }
   console.log(`ML_MODE=${ml.mode()} (shadow = predictions are stored for comparison but not shown).`);

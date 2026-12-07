@@ -34,7 +34,7 @@ export function CompanyCover({ company, className = '', sizes = '(min-width: 128
   const source = company?.heroImage || company?.gallery?.[0];
   if (!source || failedSource === source) {
     return (
-      <div className={`grid place-items-center bg-gradient-to-br from-[#0D1B2A] via-[#1B2B4B] to-brand/80 text-white/80 ${className}`} role="img" aria-label={`${company?.name || 'Company'} cover`}>
+      <div className={`grid place-items-center bg-gradient-to-br from-[#1F365D] via-[#0E2A4F] to-brand/80 text-white/80 ${className}`} role="img" aria-label={`${company?.name || 'Company'} cover`}>
         <span className="material-symbols-outlined text-[32px]">storefront</span>
       </div>
     );
@@ -76,7 +76,7 @@ export default function CompanyCard({ company, onBook, onChat, eager = false }) 
         <CompanyCover company={company} eager={eager} className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.05]" />
         <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
         {category && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#0B1628]/75 px-2.5 py-1 text-[11.5px] font-medium text-white">
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#11213A]/75 px-2.5 py-1 text-[11.5px] font-medium text-white">
             <span className="material-symbols-outlined text-[14px]">{category.icon}</span>{category.label}
           </span>
         )}

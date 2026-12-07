@@ -11,7 +11,8 @@ const { authenticateCredentials, issueSession, clearSession, publicUser } = requ
 const { sendCompanyDecisionEmail } = require('../utils/mailer');
 const { broadcastPlatform, broadcastMarketplace } = require('../socket');
 const { recentMonths } = require('../utils/months');
-const { passwordProblem, normalizeEmail } = require('../utils/credentials');
+const { normalizeEmail } = require('../utils/credentials');
+const { newPasswordProblem } = require('../utils/breachedPassword');
 
 function companyClientVisible(company) {
   return company?.approvalStatus === 'approved'
@@ -39,7 +40,7 @@ exports.adminLogin = async (req, res) => {
 exports.adminChangePassword = async (req, res) => {
   const { email, currentPassword, newPassword } = req.body || {};
   if (!email || !currentPassword || !newPassword) return res.status(400).json({ message: 'Email, current password and new password are required' });
-  const weak = passwordProblem(String(newPassword), { email });
+  const weak = await newPasswordProblem(String(newPassword), { email });
   if (weak) return res.status(400).json({ message: weak });
   if (String(newPassword) === String(currentPassword)) return res.status(400).json({ message: 'Choose a password different from the current one' });
   const user = await authenticateCredentials(email, currentPassword);
@@ -178,7 +179,7 @@ exports.setUserPassword = async (req, res) => {
   const password = String(req.body.password || '');
   const user = await User.findOne({ _id: req.params.id, role: { $ne: 'super-admin' } }).select('+password');
   if (!user) return res.status(404).json({ message: 'User not found' });
-  const weak = passwordProblem(password, { email: user.email, name: user.name });
+  const weak = await newPasswordProblem(password, { email: user.email, name: user.name });
   if (weak) return res.status(400).json({ message: weak });
   user.password = await hashPassword(password);
   user.sessionVersion += 1;
@@ -241,7 +242,7 @@ exports.updateAdminProfile = async (req, res) => {
   const wantsPasswordChange = Boolean(req.body.currentPassword || req.body.newPassword);
   if (wantsPasswordChange) {
     if (!req.body.currentPassword || !req.body.newPassword) return res.status(400).json({ message: 'Both current and new password are required' });
-    const weak = passwordProblem(String(req.body.newPassword), { email: admin.email, name: admin.name });
+    const weak = await newPasswordProblem(String(req.body.newPassword), { email: admin.email, name: admin.name });
     if (weak) return res.status(400).json({ message: weak });
     if (!(await verifyPassword(req.body.currentPassword, admin.password))) return res.status(400).json({ message: 'Current password is incorrect' });
     admin.password = await hashPassword(req.body.newPassword);

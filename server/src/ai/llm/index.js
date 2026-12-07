@@ -74,11 +74,13 @@ async function generate(request = {}, env = process.env) {
   }
   // Main model's daily free budget used up: try the same provider's backup model, which has its own budget.
   // Same provider, same data terms, so this is allowed for customer chats too.
-  if (result.rateLimited && result.dailyLimit && !request.model && config.backupModel && result.model !== config.backupModel
-    && (primary === config.provider)) {
-    const backup = await callProvider(primary, { ...request, model: config.backupModel }, env);
-    if (!backup.rateLimited) return backup;
-    result = backup;
+  if (result.rateLimited && result.dailyLimit && !request.model && primary === config.provider) {
+    for (const model of config.backupModels.filter((entry) => entry !== result.model)) {
+      const backup = await callProvider(primary, { ...request, model }, env);
+      if (!backup.rateLimited) return backup;
+      result = backup;
+      if (!backup.dailyLimit) break; // a per-minute limit: waiting helps more than another model
+    }
   }
   if (result.rateLimited && request.allowFallback === true && !request.provider && config.fallbackProvider && config.fallbackProvider !== primary) {
     return callProvider(config.fallbackProvider, request, env);

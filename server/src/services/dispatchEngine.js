@@ -49,6 +49,10 @@ function scoreTechnician(technician, booking, activeJobs = 0) {
 
   const availabilityBonus = technician.status === 'Available' ? 100 : (technician.status === 'On Job' ? 40 : 0);
 
+  const breakdownScores = { skillMatchScore, distanceScore, workloadScore: workload.score, ratingScore, experienceScore };
+  // 6.3 learned ranking: probability (0-100) that this assignment ends well; null until a model is active.
+  const learnedScore = require('../ml').dispatchScore(breakdownScores);
+
   const overallScore = Number((
     (skillMatchScore * 0.35) +
     (distanceScore * 0.25) +
@@ -75,6 +79,7 @@ function scoreTechnician(technician, booking, activeJobs = 0) {
     etaMinutes,
     etaShadowMinutes: eta.shadow,
     overallScore,
+    learnedScore,
     breakdown: {
       skillMatchScore,
       distanceScore,
@@ -110,7 +115,9 @@ async function rankTechniciansForBooking(bookingId, companyId) {
     return scoreTechnician(tech, booking, activeJobs);
   });
 
-  scored.sort((a, b) => b.overallScore - a.overallScore);
+  // ML_MODE=live with an active model ranks by the learned score; otherwise the weighted score (shadow keeps both visible).
+  const learned = require('../ml').mode() === 'live' && scored.every((row) => row.learnedScore != null);
+  scored.sort((a, b) => (learned ? b.learnedScore - a.learnedScore : 0) || b.overallScore - a.overallScore);
   return scored;
 }
 

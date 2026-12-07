@@ -31,6 +31,9 @@ function Companies() {
   const { industries } = useIndustries();
   const [pages, setPages] = useState(1);
   const search = useDebounced(query.trim());
+  const isCustomer = user?.role === 'customer';
+  const { data: forYou } = useLiveQuery('/recommendations', { events: ['booking:updated'], enabled: isCustomer });
+  const suggestions = isCustomer ? (forYou?.items || []).slice(0, 4) : [];
 
   usePageChrome({
     title: `${getGreeting()}, ${String(user?.name || 'there').split(' ')[0]}`,
@@ -107,6 +110,24 @@ function Companies() {
           ))}
         </div>
       </section>
+
+      {suggestions.length > 0 && !search && (
+        <section className="card min-w-0 p-4 sm:p-5" aria-label="Suggested for you">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><span className="material-symbols-outlined text-[20px] text-brand">auto_awesome</span>For you</h2>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {suggestions.map((item) => (
+              <div key={`${item.company}:${item.service}`} className="flex min-w-0 flex-col gap-2 rounded-xl border border-line p-3">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-ink">{item.service}</p>
+                  <p className="truncate text-[13px] text-muted">{item.companyName}</p>
+                </div>
+                <p className="text-[12.5px] text-subtle">{item.reason}</p>
+                <button type="button" className="btn btn-secondary btn-sm mt-auto self-start" onClick={() => navigate(ROUTES.customizeBooking, { state: { companyId: item.companySlug || item.company, companyName: item.companyName, service: item.service } })}>Book</button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-[13.5px] text-muted">

@@ -20,14 +20,14 @@ body {
 }
 body {
   background-image:
-    radial-gradient(1100px 600px at 8% -12%, rgb(37 99 235 / 0.08), transparent 60%),
-    radial-gradient(900px 520px at 100% -4%, rgb(8 145 178 / 0.07), transparent 60%);
+    radial-gradient(1100px 600px at 8% -12%, rgb(0 90 156 / 0.08), transparent 60%),
+    radial-gradient(900px 520px at 100% -4%, rgb(96 193 229 / 0.12), transparent 60%);
   background-attachment: fixed;
 }
 [data-theme='dark'] body {
   background-image:
-    radial-gradient(1100px 620px at 12% -10%, rgb(62 116 232 / 0.13), transparent 60%),
-    radial-gradient(900px 520px at 100% 0%, rgb(34 211 238 / 0.07), transparent 60%);
+    radial-gradient(1100px 620px at 12% -10%, rgb(0 104 179 / 0.16), transparent 60%),
+    radial-gradient(900px 520px at 100% 0%, rgb(96 193 229 / 0.07), transparent 60%);
   background-attachment: fixed;
 }
 h1, h2, h3, p { margin: 0; }
@@ -152,9 +152,11 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 .logo { display: inline-flex; align-items: center; gap: 10px; }
 .logo-word { font-size: 18px; font-weight: 700; letter-spacing: -0.04em; color: rgb(var(--ink)); }
 .logo-tag { padding: 2px 7px; border-radius: 6px; background: rgb(var(--brand-soft)); color: rgb(var(--brand-fg)); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
-.logo-anim path { transform-box: fill-box; transform-origin: left center; animation: mark-build 1.4s cubic-bezier(.22,1,.36,1) infinite; }
-.logo-anim path:nth-child(2) { animation-delay: .08s; } .logo-anim path:nth-child(3) { animation-delay: .16s; } .logo-anim path:nth-child(4) { animation-delay: .24s; } .logo-anim path:nth-child(5) { animation-delay: .32s; }
-@keyframes mark-build { 0% { opacity: .15; transform: translateX(-6px) scaleX(.6); } 35%, 70% { opacity: 1; transform: none; } 100% { opacity: .15; transform: translateX(6px) scaleX(.6); } }
+/* Dastak mark: gentle float while loading. */
+.dastak-mark { display: block; flex-shrink: 0; overflow: visible; }
+.dastak-mark--anim { animation: mark-float 1.8s ease-in-out infinite; }
+@keyframes mark-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .dastak-mark--anim { animation: none; } }
 .boot { position: fixed; inset: 0; display: grid; place-items: center; }
 .boot-stack { display: grid; justify-items: center; gap: 16px; color: rgb(var(--subtle)); font-size: 12.5px; }
 .loader-bar { width: 132px; height: 3px; overflow: hidden; border-radius: 999px; background: rgb(var(--line)); }
@@ -180,35 +182,20 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 .hint-error { display: flex; align-items: center; gap: 6px; margin-top: -8px; font-size: 12.5px; color: rgb(var(--danger-fg)); }
 .hint-error .icon { font-size: 16px; }
 
+/* Right side of the sign-in page: flat 2D, palette colours only. */
 .login-aside {
   position: relative; overflow: hidden; min-height: 580px; padding: 40px; border-radius: 28px;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 32px;
-  border: 1px solid rgb(var(--line)); color: rgb(var(--ink));
-  background:
-    radial-gradient(520px 300px at 100% 0%, rgb(var(--brand) / 0.16), transparent),
-    radial-gradient(420px 260px at 0% 100%, rgb(var(--accent) / 0.14), transparent),
-    linear-gradient(160deg, rgb(var(--surface)), rgb(var(--sunken)));
-  box-shadow: var(--shadow-pop);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
+  background: #E8F5FB; color: #1F365D; border: 1px solid rgb(160 224 239 / 0.7);
 }
-.login-aside::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(rgb(var(--line-strong)) 1px, transparent 1.2px); background-size: 22px 22px;
-  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 70% 20%, #000 10%, transparent 70%); mask-image: radial-gradient(ellipse 80% 60% at 70% 20%, #000 10%, transparent 70%);
-}
-.login-aside > * { position: relative; }
-.login-aside h2 { margin-top: 16px; font-size: 28px; line-height: 1.15; max-width: 18ch; }
+[data-theme='dark'] .login-aside { background: rgb(var(--surface)); color: rgb(var(--ink)); border-color: rgb(var(--line)); }
+.login-art { overflow: visible; width: 100%; max-width: 440px; height: auto; align-self: center; }
+.login-badge { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #FFFFFF; border: 1px solid rgb(160 224 239 / 0.8); }
+.login-aside h2 { margin-top: 14px; font-size: 28px; line-height: 1.15; max-width: 18ch; color: inherit; }
 .login-aside p { margin-top: 8px; color: rgb(var(--muted)); }
-.login-stack { display: grid; gap: 12px; padding: 12px 0 0 12px; perspective: 1000px; }
-.login-tile {
-  display: flex; align-items: center; gap: 12px; width: min(100%, 340px); padding: 14px 16px; border-radius: 16px;
-  margin-left: calc(var(--i) * 28px);
-  border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); box-shadow: var(--shadow-card);
-  transform: rotateX(8deg) rotateY(-14deg); transform-origin: left center;
-  animation: tile-float 6s ease-in-out infinite; animation-delay: calc(var(--i) * -1.4s);
-}
-.login-tile b { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.login-tile i { flex: 1; height: 6px; margin-left: 8px; border-radius: 999px; background: linear-gradient(90deg, rgb(var(--brand) / 0.35), rgb(var(--accent) / 0.1)); }
-@keyframes tile-float { 50% { transform: rotateX(8deg) rotateY(-14deg) translateY(-6px); } }
+.login-points { margin: 20px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.login-points li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: inherit; }
+.login-points li > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgb(0 90 156 / 0.1); color: #005A9C; font-size: 17px; }
 
 /* ---------- shell ---------- */
 .shell { min-height: 100vh; }
@@ -250,10 +237,12 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 .metric b { font-size: clamp(19px, 1.7vw, 24px); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .metric small { font-size: 12px; color: rgb(var(--subtle)); }
 .tone-brand { background: rgb(var(--brand-soft)); color: rgb(var(--brand-fg)); }
-.tone-success { background: rgb(var(--success-soft)); color: rgb(var(--success-fg)); }
+.tone-success { background: rgb(96 193 229 / 0.18); color: #005A9C; }
 .tone-warning { background: rgb(var(--warning-soft)); color: rgb(var(--warning-fg)); }
-.tone-info { background: rgb(var(--info-soft)); color: rgb(var(--info-fg)); }
-.tone-violet { background: rgb(var(--violet-soft)); color: rgb(var(--violet-fg)); }
+.tone-info { background: #1F365D; color: #A0E0EF; }
+.tone-violet { background: #A0E0EF; color: #1F365D; }
+[data-theme='dark'] .tone-success { color: #60C1E5; }
+[data-theme='dark'] .tone-violet { background: rgb(160 224 239 / 0.16); color: #A0E0EF; }
 .tone-danger { background: rgb(var(--danger-soft)); color: rgb(var(--danger-fg)); }
 /* Reports and System health */
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0; background: rgb(var(--line)); border-top: 1px solid rgb(var(--line)); }
@@ -303,7 +292,7 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 .health b { font-size: 20px; }
 
 /* ---------- modal / toast ---------- */
-.backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: rgb(13 27 42 / 0.4); backdrop-filter: blur(3px); animation: fade .2s ease-out; }
+.backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: rgb(17 33 58 / 0.42); backdrop-filter: blur(3px); animation: fade .2s ease-out; }
 [data-theme='dark'] .backdrop { background: rgb(0 0 0 / 0.6); }
 .modal { width: 100%; max-width: 460px; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; border: 1px solid rgb(var(--line)); background: rgb(var(--raised)); box-shadow: var(--shadow-pop); animation: pop .18s cubic-bezier(.22,1,.36,1); }
 .modal.wide { max-width: 960px; height: 88vh; }
@@ -336,3 +325,35 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 }
 @media (max-width: 640px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .live { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
+
+/* Urdu: same font size as English (see client/src/styles/fonts.css), Latin stays in Inter. */
+html[lang='ur'] body, html[lang='ur'] button, html[lang='ur'] input, html[lang='ur'] select, html[lang='ur'] textarea {
+  font-family: 'Dastak Urdu', 'Inter Variable', system-ui, sans-serif;
+}
+html[lang='ur'] body { line-height: 1.6; }
+/* Nastaliq letters sit lower and taller than Latin: tight English heading leading makes Urdu lines collide. */
+html[lang='ur'] :is(h1, h2, h3, h4, .leading-none, .leading-tight) { line-height: 1.55 !important; letter-spacing: 0 !important; }
+html[dir='rtl'] :is(p, h1, h2, h3, h4, li, td, th, label, span, a, button, small, strong) { unicode-bidi: plaintext; }
+html[dir='rtl'] th, html[dir='rtl'] td { text-align: right; }
+
+/* ===================================================================
+   Calm look (2026-12-07, owner asked for a simpler, less heavily
+   coloured UI). Overrides only: flat page background, no glows or
+   gradient text, lighter shadows and soft icon tiles. Components are
+   unchanged. Delete this block to get the previous, bolder look.
+   =================================================================== */
+:root {
+  --shadow-card: 0 1px 2px rgb(17 33 58 / 0.04);
+  --shadow-pop: 0 12px 32px -12px rgb(17 33 58 / 0.18);
+  --shadow-glow: none;
+}
+:root[data-theme='dark'] {
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+  --shadow-pop: 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  --shadow-glow: none;
+}
+body, [data-theme='dark'] body { background-image: none !important; }
+.btn-primary:hover:not(:disabled) { box-shadow: none; }
+.tone-info { background: rgb(31 54 93 / 0.08); color: #1F365D; }
+.tone-violet { background: rgb(160 224 239 / 0.35); color: #1F365D; }
+[data-theme='dark'] .tone-info { background: rgb(160 224 239 / 0.08); color: #A0E0EF; }

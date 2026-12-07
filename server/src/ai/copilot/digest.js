@@ -58,7 +58,7 @@ async function buildDigest(company, now = new Date()) {
   if (gaps) lines.push(`${gaps} question${gaps === 1 ? '' : 's'} the AI assistant could not answer. Add answers on the AI assistant page.`);
   const attention = handoffs + counts.waitingChats + lowStock.length + badReviews.length;
   const title = attention ? `Daily digest: ${attention} ${attention === 1 ? 'thing needs' : 'things need'} you` : 'Daily digest: all clear';
-  const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:28px;color:#0f172a"><h1 style="font-size:20px">${escapeHtml(title)}</h1><p>Hello ${escapeHtml(company.name)},</p><ul style="line-height:1.7;color:#334155">${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul><p style="margin-top:24px;color:#64748b">Dastak</p></div>`;
+  const html = require('../../utils/mailer').brandEmail(`<h1 style="font-size:20px;margin:0 0 12px;color:#1F365D">${escapeHtml(title)}</h1><p>Hello ${escapeHtml(company.name)},</p><ul style="line-height:1.7;color:#374C6B">${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`);
   return { title, lines, counts, html, generatedAt: now };
 }
 

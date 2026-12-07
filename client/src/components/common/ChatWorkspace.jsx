@@ -252,7 +252,7 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
                       <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[78%] px-3.5 py-2 text-[14px] leading-6 shadow-xs ${bubble}`}>
                           {fromAi && <AiChip companyName={role === 'customer' ? active.company?.name : ''} />}
-                          {fromAi ? <AiText text={message.text} className="whitespace-pre-wrap break-words" /> : <p className="whitespace-pre-wrap break-words">{message.text}</p>}
+                          {fromAi ? <AiText text={message.text} className="whitespace-pre-wrap break-words" /> : <p className="whitespace-pre-wrap break-words" data-no-translate>{message.text}</p>}
                           {message.bookingDraft?.serviceName && <BookingDraftCard draft={message.bookingDraft} role={role} companyId={active.company?._id || active.company} />}
                           <p className={`mt-0.5 text-right text-[10.5px] ${lightText ? 'text-white/70' : 'text-subtle'}`}>
                             {time}

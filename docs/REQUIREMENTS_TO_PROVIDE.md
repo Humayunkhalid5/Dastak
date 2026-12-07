@@ -79,9 +79,10 @@ Without this key, invites still work: the Team page shows the link for you to sh
 
 7. **Plan prices.** The placeholders are Free PKR 0, Pro PKR 2,999 and Business PKR 9,999. Each plan also sets AI replies, knowledge items and team seats. Send Claude your numbers; they go in `server/src/config/plans.js` or `PLAN_OVERRIDES`.
 8. **Pilot businesses.** 3–5 real businesses to try AI chat and WhatsApp. The prediction models need real completed jobs: a model switches on only after about 200 labelled jobs and only if it beats today's rule. Then decide whether to change `ML_MODE` from `shadow` to `live`.
-9. **Super Admin check.** Claude checked the admin console with the local development password in `server/.runtime/dev-admin-password`. Before going live, set your own strong admin password (Security settings in the admin console).
+9. **Super Admin password.** The current admin password appears in public data-breach lists, so new sign-ups would refuse it. Change it before going live (Change password on the admin sign-in page, or `npm run set-admin` in `server/`) to 10+ characters, or a 16+ character passphrase.
 10. **Payment details for plan invoices.** Invoices tell businesses to pay by bank transfer, JazzCash or Easypaisa. Put your real payment details in `server/.env` as `BILLING_PAYMENT_INSTRUCTIONS="Bank: ..., Account title: ..., JazzCash: 03xx..."`. They are printed on every invoice PDF.
-11. **Urdu translations.** The Urdu screen text in `client/src/i18n/ur.json` is a first draft. Ask a native speaker to review it.
+11. **Urdu translations.** The Urdu screen text in `client/src/i18n/ur.json` and `client/src/i18n/ur-ui.json` (about 1,550 phrases, shared with the admin console) is a first draft. Ask a native speaker to review it. Edit both copies of `ur-ui.json` (client and admin) together.
+11a. **More AI replies per day.** Groq's free tier gives each model about 200,000 tokens a day, roughly 50 chat replies. The backup model (`AI_BACKUP_MODEL=openai/gpt-oss-20b`) adds about 50 more. Do not add keys from extra Groq accounts: Groq's terms forbid that. For more, use Groq's paid Developer tier.
 
 ## F. Deployment (when you want it live)
 

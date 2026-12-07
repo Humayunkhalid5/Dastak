@@ -1,5 +1,9 @@
 {
-  "language": { "switch": "Language", "toUrdu": "اردو میں دیکھیں", "toEnglish": "View in English" },
+  "language": {
+    "switch": "Language",
+    "toUrdu": "اردو میں دیکھیں",
+    "toEnglish": "View in English"
+  },
   "nav": {
     "howItWorks": "How it works",
     "forCompanies": "For companies",
@@ -37,7 +41,7 @@
     "email": "Email",
     "phone": "Phone",
     "password": "Password",
-    "passwordHint": "{{min}}+ characters with letters and a number or symbol. Avoid common words, your name or email.",
+    "passwordHint": "At least {{min}} characters: mix letters with a number or symbol, or use a passphrase of 16+ characters. Common or leaked passwords, your name and email are not allowed.",
     "address": "Service address",
     "addressHint": "Used as the default location for your bookings. You can change it per booking.",
     "agree": "I agree to the Dastak Terms of Service and Privacy Policy.",

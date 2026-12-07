@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 // Platform billing (Phase 5.4): monthly plan invoices for businesses, with the
 // month's AI usage shown on them, as PDFs. Payment is recorded by the Super
 // Admin after a bank transfer, JazzCash or Easypaisa payment arrives. No card
@@ -95,34 +97,38 @@ const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : '-'
 function renderPdf(invoice, stream) {
   const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `Invoice ${invoice.number}`, Author: 'Dastak' } });
   doc.pipe(stream);
-  doc.fontSize(22).fillColor('#0f172a').text('Dastak', { continued: true }).fontSize(12).fillColor('#64748b').text('   Invoice');
-  doc.moveDown(0.5).fontSize(10).fillColor('#334155');
+  const mark = path.join(__dirname, '../../assets/dastak-mark.png');
+  if (fs.existsSync(mark)) doc.image(mark, 50, 42, { width: 40 });
+  doc.fontSize(22).fillColor('#1F365D').text('Dastak', 98, 50, { continued: true }).fontSize(12).fillColor('#005A9C').text('   Invoice');
+  doc.x = 50;
+  doc.moveDown(0.6);
+  doc.moveDown(0.5).fontSize(10).fillColor('#374C6B');
   doc.text(`Invoice number: ${invoice.number}`);
   doc.text(`Billing month: ${invoice.period}`);
   doc.text(`Issued: ${day(invoice.createdAt)}    Due: ${day(invoice.dueAt)}`);
   doc.text(`Status: ${invoice.status === 'paid' ? `Paid on ${day(invoice.paidAt)}` : invoice.status === 'void' ? 'Void' : 'Due'}`);
-  doc.moveDown().fontSize(11).fillColor('#0f172a').text('Billed to');
-  doc.fontSize(10).fillColor('#334155').text(invoice.companyName);
+  doc.moveDown().fontSize(11).fillColor('#11213A').text('Billed to');
+  doc.fontSize(10).fillColor('#374C6B').text(invoice.companyName);
   if (invoice.companyEmail) doc.text(invoice.companyEmail);
 
-  doc.moveDown().fontSize(11).fillColor('#0f172a');
+  doc.moveDown().fontSize(11).fillColor('#11213A');
   const top = doc.y;
   doc.text('Description', 50, top).text('Qty', 330, top, { width: 40, align: 'right' }).text('Unit price', 380, top, { width: 80, align: 'right' }).text('Amount', 470, top, { width: 80, align: 'right' });
-  doc.moveTo(50, doc.y + 4).lineTo(550, doc.y + 4).strokeColor('#cbd5e1').stroke();
-  doc.fontSize(10).fillColor('#334155');
+  doc.moveTo(50, doc.y + 4).lineTo(550, doc.y + 4).strokeColor('#A0E0EF').stroke();
+  doc.fontSize(10).fillColor('#374C6B');
   for (const line of invoice.lines) {
     const y = doc.y + 10;
     doc.text(line.description, 50, y, { width: 270 }).text(String(line.quantity), 330, y, { width: 40, align: 'right' })
       .text(pkr(line.unitPricePKR), 380, y, { width: 80, align: 'right' }).text(pkr(line.amountPKR), 470, y, { width: 80, align: 'right' });
   }
-  doc.moveDown(1.5).fontSize(12).fillColor('#0f172a').text(`Total: ${pkr(invoice.totalPKR)}`, 50, doc.y, { width: 500, align: 'right' });
+  doc.moveDown(1.5).fontSize(12).fillColor('#11213A').text(`Total: ${pkr(invoice.totalPKR)}`, 50, doc.y, { width: 500, align: 'right' });
 
-  doc.moveDown(1.5).fontSize(11).fillColor('#0f172a').text('AI assistant usage this month', 50);
-  doc.fontSize(10).fillColor('#334155')
+  doc.moveDown(1.5).fontSize(11).fillColor('#11213A').text('AI assistant usage this month', 50);
+  doc.fontSize(10).fillColor('#374C6B')
     .text(`AI replies to customers: ${invoice.usage?.aiReplies || 0} of ${invoice.usage?.aiReplyLimit || 0} included`)
     .text(`Model calls: ${invoice.usage?.modelCalls || 0}    Tokens: ${Number(invoice.usage?.tokens || 0).toLocaleString('en-PK')}`);
 
-  doc.moveDown(1.5).fontSize(9).fillColor('#64748b')
+  doc.moveDown(1.5).fontSize(9).fillColor('#506480')
     .text(process.env.BILLING_PAYMENT_INSTRUCTIONS || 'Pay by bank transfer, JazzCash or Easypaisa using the details Dastak support sends you, and quote the invoice number as the reference. Payments are confirmed by Dastak staff.');
   if (invoice.payment?.reference) doc.text(`Payment reference: ${invoice.payment.reference} (${invoice.payment.method || 'recorded'})`);
   doc.end();
