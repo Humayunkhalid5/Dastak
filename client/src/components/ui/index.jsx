@@ -101,13 +101,16 @@ export function Spinner({ className = 'h-4 w-4' }) {
 }
 
 /* -------------------------------------------------------------- data bits */
+// Icon tiles use the owner's four palette colours. Warning and danger keep their
+// amber and red, because there the colour means "needs attention".
+const PALETTE_TILES = { brand: 'tile-blue', info: 'tile-navy', success: 'tile-sky', accent: 'tile-sky', violet: 'tile-ice' };
 export function StatCard({ icon, label, value, hint, tone = 'brand', trend, onClick }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag onClick={onClick} className={`stat-card card card-pad grid gap-4 text-left ${onClick ? 'transition-colors hover:border-line-strong' : ''}`}>
       <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="stat-label min-w-0 text-[13px] font-medium text-muted">{label}</span>
-        <span className={`stat-icon grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-${tone}-soft text-${tone === 'brand' ? 'brand-fg' : `${tone}-fg`}`}>
+        <span className={`stat-icon grid h-9 w-9 shrink-0 place-items-center rounded-xl ${PALETTE_TILES[tone] || `bg-${tone}-soft text-${tone}-fg`}`}>
           <span className="material-symbols-outlined icon-fill text-[19px]">{icon}</span>
         </span>
       </div>

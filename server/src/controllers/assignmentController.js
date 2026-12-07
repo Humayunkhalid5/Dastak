@@ -2,7 +2,7 @@ const Booking = require('../models/Booking');
 const Technician = require('../models/Technician');
 const { coordsForLocation, offsetCoords, calculateDistanceKm } = require('../utils/geo');
 const ml = require('../ml');
-const { rankTechniciansForBooking } = require('../services/dispatchEngine');
+const { rankTechniciansForBooking, scoreTechnician } = require('../services/dispatchEngine');
 const { broadcastBooking } = require('../socket');
 const { fulfillmentOf } = require('../config/fulfillment');
 
@@ -26,6 +26,12 @@ exports.assignTechnician = async (req, res) => {
   if (technician.status === 'Off Duty') {
     return res.status(409).json({ message: 'Selected technician is Off Duty' });
   }
+
+  // 6.3 labels: how Smart Dispatch scored this pick, recorded before the job starts.
+  const activeJobs = await Booking.countDocuments({ company: req.company._id, technician: technician._id, status: { $in: ['Assigned', 'En Route', 'Arrived', 'In Progress'] }, _id: { $ne: booking._id } });
+  const scored = scoreTechnician(technician.toObject(), booking, activeJobs);
+  booking.set('outcome.dispatchFeatures', { ...scored.breakdown, heuristicScore: scored.overallScore });
+  if (scored.learnedScore != null) booking.set('outcome.dispatchLearnedScore', scored.learnedScore);
 
   // Update old technician status if reassigned
   if (booking.technician && String(booking.technician) !== String(technician._id)) {

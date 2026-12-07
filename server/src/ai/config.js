@@ -26,10 +26,18 @@ function int(value, fallback) {
 
 const DEFAULT_BACKUP_MODELS = { groq: 'openai/gpt-oss-20b' };
 
-function backupModel(provider, env) {
+/**
+ * Backup models on the same provider, tried in order once the main model's daily
+ * free budget is used up. Groq's limits are per model, so each extra model adds
+ * its own daily budget within the same account, which Groq's terms allow
+ * (extra accounts or keys to get around limits are not allowed).
+ * AI_BACKUP_MODEL takes one model or a comma-separated list; "none" turns it off.
+ */
+function backupModels(provider, env) {
   const value = String(env.AI_BACKUP_MODEL || '').trim();
-  if (value.toLowerCase() === 'none') return null;
-  return value || DEFAULT_BACKUP_MODELS[provider] || null;
+  if (value.toLowerCase() === 'none') return [];
+  const list = (value || DEFAULT_BACKUP_MODELS[provider] || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+  return [...new Set(list)].slice(0, 5);
 }
 
 function getAiConfig(env = process.env) {
@@ -43,7 +51,8 @@ function getAiConfig(env = process.env) {
     copilotModel: String(env.AI_COPILOT_MODEL || '').trim() || null,
     // Same provider, smaller model with its own free daily budget: used only when the main model's daily
     // token or request limit is used up. Set AI_BACKUP_MODEL=none to turn it off.
-    backupModel: backupModel(provider, env),
+    backupModels: backupModels(provider, env),
+    backupModel: backupModels(provider, env)[0] || null,
     requestTimeoutMs: int(env.AI_REQUEST_TIMEOUT_MS, 30_000),
     replyGraceSeconds: int(env.AI_REPLY_GRACE_SECONDS, 90),
     maxToolSteps: int(env.AI_MAX_TOOL_STEPS, 6),

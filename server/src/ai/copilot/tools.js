@@ -205,19 +205,20 @@ const proposeReviewReply = {
 
 const getForecast = {
   name: 'get_forecast',
-  description: 'Predictions for the next 7 days: expected bookings per service, what stock to reorder and by when, bookings at risk of cancellation or no-show, and what customers praise or complain about in reviews.',
+  description: 'Predictions for the next 7 days: expected bookings per service, what stock to reorder and by when, bookings at risk of cancellation or no-show, what customers praise or complain about in reviews, and how prices compare with similar businesses in the same city (advice only).',
   input: z.object({}).passthrough(),
   parameters: { type: 'object', properties: {} },
   async handler(ctx) {
     const Company = require('../../models/Company');
-    const company = await Company.findById(ctx.companyId).select('aiSettings').lean();
+    const company = await Company.findById(ctx.companyId).select('aiSettings city').lean();
     const insights = await require('../../controllers/insightsController').companyInsights({ ...company, _id: ctx.companyId });
     return {
       demandNext7Days: insights.demand.map((row) => ({ service: row.service, expected: row.expectedNext7Days, lastWeek: row.lastWeek, trend: row.trend })),
       reorder: insights.reorder.map((row) => ({ item: row.name, inStock: row.inStock, reorderQuantity: row.reorderQuantity, orderBy: row.orderBy, why: row.reason })),
       atRisk: insights.atRisk.map((row) => ({ reference: row.reference, service: row.service, scheduledAt: row.scheduledAt, risk: row.level, why: row.reasons })),
       reviewThemes: insights.themes.slice(0, 5),
-      note: 'Forecasts are estimates from recent history.',
+      pricing: (insights.pricing || []).filter((row) => row.position !== 'unknown').slice(0, 8).map((row) => ({ service: row.service, price: row.price, usualRange: [row.low, row.high], position: row.position, hint: row.hint })),
+      note: 'Forecasts are estimates from recent history. Pricing hints are advice: never change a price without the owner.',
     };
   },
 };

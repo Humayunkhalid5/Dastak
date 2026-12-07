@@ -79,6 +79,10 @@ const bookingSchema = new mongoose.Schema({
     actualDurationMin: Number,
     durationPredictedMin: Number,
     fromRecommendation: Boolean, // technician picked from the Smart Dispatch ranking
+    // 6.3: the assigned technician's Smart Dispatch sub-scores at assignment time,
+    // and what the learned ranking thought of the pick (shadow).
+    dispatchFeatures: { skillMatchScore: Number, distanceScore: Number, workloadScore: Number, ratingScore: Number, experienceScore: Number, heuristicScore: Number },
+    dispatchLearnedScore: Number,
     cancelledAt: Date,
     noShow: Boolean,
     noShowRisk: Number,          // 0-1 score at booking time

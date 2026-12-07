@@ -1,6 +1,7 @@
 // Company teams (Phase 5.6): owner / manager / agent, invite links, on-duty
 // status and chat assignment. Seats are limited by the company's plan.
-const { passwordProblem, normalizeEmail, personNameProblem, cleanName } = require('../utils/credentials');
+const { normalizeEmail, personNameProblem, cleanName } = require('../utils/credentials');
+const { newPasswordProblem } = require('../utils/breachedPassword');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { z } = require('zod');
@@ -10,7 +11,7 @@ const TeamInvite = require('../models/TeamInvite');
 const AuditEvent = require('../models/AuditEvent');
 const { planFor } = require('../config/plans');
 const { hashPassword } = require('../utils/passwords');
-const { sendEmail, escapeHtml } = require('../utils/mailer');
+const { sendEmail, escapeHtml, brandEmail } = require('../utils/mailer');
 const { broadcastBooking } = require('../socket');
 
 const INVITE_DAYS = 7;
@@ -80,7 +81,7 @@ exports.createInvite = async (req, res) => {
   const email = await sendEmail({
     to: invite.email,
     subject: `${req.user.name} invited you to ${company.name} on Dastak`,
-    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#0f172a"><h1 style="font-size:22px">Join ${escapeHtml(company.name)} on Dastak</h1><p>You have been invited as ${invite.teamRole === 'manager' ? 'a manager' : 'a team member'}. The link works for ${INVITE_DAYS} days.</p><p><a href="${link}" style="display:inline-block;background:#0f766e;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Accept invite</a></p></div>`,
+    html: brandEmail(`<h1 style="font-size:22px;margin:0 0 12px;color:#1F365D">Join ${escapeHtml(company.name)} on Dastak</h1><p>You have been invited as ${invite.teamRole === 'manager' ? 'a manager' : 'a team member'}. The link works for ${INVITE_DAYS} days.</p><p><a href="${link}" style="display:inline-block;background:#005A9C;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Accept invite</a></p>`),
   }).catch(() => ({ delivered: false }));
   await AuditEvent.create({ actor: req.user._id, action: 'team.invite', targetType: 'TeamInvite', targetId: invite._id, reason: `${invite.teamRole} ${invite.email}`, requestId: req.requestId });
   // The link is returned once so the owner can also share it on WhatsApp.
@@ -119,7 +120,7 @@ exports.acceptInvite = async (req, res) => {
   if (!parsed.success) return res.status(400).json({ message: message(parsed.error) });
   const invite = await pendingInvite(req.params.token);
   if (!invite) return res.status(404).json({ message: 'This invite link is invalid or has expired. Ask for a new one.' });
-  const weak = passwordProblem(parsed.data.password, { email: invite.email, name: parsed.data.name });
+  const weak = await newPasswordProblem(parsed.data.password, { email: invite.email, name: parsed.data.name });
   if (weak) return res.status(400).json({ message: weak });
   if (await User.exists({ email: invite.email })) return res.status(409).json({ message: 'An account with this email already exists' });
   const claimed = await TeamInvite.findOneAndUpdate({ _id: invite._id, status: 'pending' }, { $set: { status: 'accepted' } }, { new: true });

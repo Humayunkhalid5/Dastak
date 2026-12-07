@@ -40,7 +40,7 @@ export default function JoinTeam() {
         <form onSubmit={submit} className="mt-4 grid gap-4">
           <Field label="Email"><input className="input" value={invite.email} disabled /></Field>
           <Field label="Your name"><input className="input" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={80} autoComplete="name" /></Field>
-          <Field label="Password" hint={`${PASSWORD_MIN}+ characters with letters and a number or symbol. Avoid common words, your name or email.`}><input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" /></Field>
+          <Field label="Password" hint={`At least ${PASSWORD_MIN} characters: mix letters with a number or symbol, or use a passphrase of 16+ characters. Common or leaked passwords, your name and email are not allowed.`}><input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" /></Field>
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy && <Spinner />}Join team</button>
         </form>
       ) : !error && <div className="mt-6"><Spinner /></div>}

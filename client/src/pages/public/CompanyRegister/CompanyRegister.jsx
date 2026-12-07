@@ -222,7 +222,7 @@ function CompanyRegister() {
                   <span className="material-symbols-outlined text-[19px]">{showPassword ? 'visibility_off' : 'visibility'}</span>
                 </button>
               </span>
-              <span id="company-password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || `${PASSWORD_MIN}+ characters with letters and a number or symbol. Avoid common words, your name or email.`}</span>
+              <span id="company-password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || `At least ${PASSWORD_MIN} characters: mix letters with a number or symbol, or use a passphrase of 16+ characters. Common or leaked passwords, your name and email are not allowed.`}</span>
             </label>
           </>
         )}

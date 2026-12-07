@@ -33,6 +33,11 @@ router.get('/ai/safety', asyncHandler(ai.safetyQueue));
 router.get('/ai/transcripts/:bookingId', asyncHandler(ai.transcript));
 router.get('/ai/evals', asyncHandler(ai.evals));
 
+// Trust & quality queue (Phase 6.7)
+const trust = require('../controllers/trustController');
+router.get('/trust', asyncHandler(trust.list));
+router.post('/trust/decide', asyncHandler(trust.decide));
+
 // Platform invoices (Phase 5.4)
 const billing = require('../controllers/billingController');
 router.get('/billing/invoices', asyncHandler(billing.adminList));

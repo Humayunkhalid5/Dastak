@@ -195,7 +195,7 @@ function Home() {
               <p className="mt-3 max-w-[48ch] text-[16px] text-white/75">Register, upload your business documents and start taking bookings once you are approved.</p>
             </div>
             <div className="flex flex-wrap gap-3 md:justify-end">
-              <Link to="/company/register" className="btn btn-lg bg-white text-[#0D1B2A] hover:bg-white/90">Register your company</Link>
+              <Link to="/company/register" className="btn btn-lg bg-white text-[#1F365D] hover:bg-white/90">Register your company</Link>
               <Link to={ROUTES.contact} className="btn btn-lg border border-white/25 text-white hover:bg-white/10">Talk to sales</Link>
             </div>
           </div>

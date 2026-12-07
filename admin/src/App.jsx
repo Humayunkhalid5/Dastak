@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from '../../client/node_modules/socket.io-client/dist/socket.io.esm.min.js';
 import AiConsole from './AiConsole.jsx';
 import Billing from './Billing.jsx';
+import Trust from './Trust.jsx';
 import { passwordProblem, PASSWORD_MIN } from './credentials.js';
+import { applyLanguage, savedLanguage } from './i18n/index.js';
 import { DataTable, Empty, Icon, Logo, LogoMark, Modal, Skeleton, Status, ToastProvider, useToast } from './ui.jsx';
 
 /* ------------------------------------------------------------------ setup */
@@ -13,6 +15,7 @@ const SECTIONS = [
     ['requests', 'approval', 'Registration requests'],
     ['companies', 'domain', 'Companies'],
     ['removal', 'gpp_maybe', 'Access & listing'],
+    ['trust', 'verified_user', 'Trust & quality'],
   ]],
   ['Operations', [
     ['bookings', 'work', 'Jobs'],
@@ -37,6 +40,7 @@ const DESCRIPTIONS = {
   requests: 'Review documents before a company goes live',
   companies: 'Every registered company and its approval state',
   removal: 'Control portal access and marketplace visibility',
+  trust: 'Fake reviews, duplicate businesses, spam and off-platform payment signals',
   bookings: 'All jobs across the platform',
   payments: 'Recorded revenue and the payment ledger',
   billing: 'Monthly plan invoices for businesses and their payments',
@@ -49,7 +53,7 @@ const DESCRIPTIONS = {
   ai: 'Assistant usage, plans, safety review and the platform AI switch',
 };
 const IDS = new Set(FLAT.map(([id]) => id));
-const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices' };
+const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
 const TOKEN_KEY = 'dastak-admin-token';
 const store = (method, key, value) => { try { return method === 'get' ? localStorage.getItem(key) : method === 'set' ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return null; } };
 
@@ -101,7 +105,7 @@ function useTheme() {
   const [theme, setThemeState] = useState(() => document.documentElement.getAttribute('data-theme') || 'light');
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#060B15' : '#F4F7FA');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#07101E' : '#F3F8FC');
   }, [theme]);
   const toggle = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -195,19 +199,40 @@ function Login({ onLogin }) {
         </button>
       </form>
       <aside className="login-aside" aria-hidden="true">
-        <div className="login-stack">
-          {[['approval', 'Registration requests', 'tone-warning'], ['work', 'Jobs', 'tone-info'], ['payments', 'Finance', 'tone-success'], ['star', 'Ratings & reviews', 'tone-violet']].map(([icon, label, tone], index) => (
-            <div key={label} className="login-tile" style={{ '--i': index }}>
-              <span className={`metric-icon ${tone}`}><Icon name={icon} fill /></span>
-              <b>{label}</b>
-              <i />
-            </div>
-          ))}
-        </div>
+        {/* Flat 2D illustration: only the four palette colours, no shadows or tilt. */}
+        <svg className="login-art" viewBox="0 0 440 300" role="presentation">
+          <circle cx="370" cy="40" r="92" fill="#A0E0EF" opacity="0.55" />
+          <circle cx="56" cy="262" r="46" fill="none" stroke="#60C1E5" strokeWidth="10" />
+          <g fill="#A0E0EF">{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={300 + i * 18} cy="268" r="4" />)}</g>
+          <rect x="60" y="44" width="280" height="196" rx="18" fill="#FFFFFF" stroke="#A0E0EF" strokeWidth="2" />
+          <rect x="60" y="44" width="280" height="34" rx="18" fill="#A0E0EF" />
+          <rect x="60" y="62" width="280" height="16" fill="#A0E0EF" />
+          <g fill="#1F365D"><circle cx="82" cy="61" r="5" /><circle cx="98" cy="61" r="5" /><circle cx="114" cy="61" r="5" /></g>
+          <rect x="80" y="96" width="92" height="56" rx="10" fill="#005A9C" />
+          <rect x="92" y="110" width="44" height="8" rx="4" fill="#A0E0EF" />
+          <rect x="92" y="126" width="64" height="12" rx="6" fill="#F3F8FC" />
+          <rect x="184" y="96" width="136" height="56" rx="10" fill="#1F365D" />
+          <rect x="196" y="110" width="52" height="8" rx="4" fill="#60C1E5" />
+          <rect x="196" y="126" width="88" height="12" rx="6" fill="#F3F8FC" />
+          <g fill="#60C1E5">
+            <rect x="84" y="196" width="22" height="28" rx="4" /><rect x="114" y="180" width="22" height="44" rx="4" />
+            <rect x="144" y="188" width="22" height="36" rx="4" /><rect x="174" y="166" width="22" height="58" rx="4" fill="#005A9C" />
+          </g>
+          <rect x="214" y="168" width="106" height="10" rx="5" fill="#A0E0EF" />
+          <rect x="214" y="188" width="84" height="10" rx="5" fill="#A0E0EF" />
+          <rect x="214" y="208" width="96" height="10" rx="5" fill="#A0E0EF" />
+          <circle cx="340" cy="230" r="30" fill="#60C1E5" />
+          <path d="M327 230 l9 9 l17 -18" fill="none" stroke="#1F365D" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         <div>
-          <LogoMark size={36} />
+          <span className="login-badge"><LogoMark size={36} /></span>
           <h2>Dastak admin console</h2>
           <p>Companies, jobs, payments and support in one place.</p>
+          <ul className="login-points">
+            {[['approval', 'Registration requests'], ['work', 'Jobs'], ['payments', 'Finance'], ['star', 'Ratings & reviews']].map(([icon, label]) => (
+              <li key={label}><span><Icon name={icon} fill /></span>{label}</li>
+            ))}
+          </ul>
         </div>
       </aside>
     </main>
@@ -689,7 +714,7 @@ function Settings({ user, onUpdate }) {
       <form className="card-body" style={{ display: 'grid', gap: 14 }} onSubmit={submit}>
         <label className="field"><span className="label">Admin email</span><input className="input" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} autoComplete="username" required /></label>
         <label className="field"><span className="label">Current password</span><input className="input" type="password" value={form.currentPassword} onChange={(event) => setForm({ ...form, currentPassword: event.target.value })} autoComplete="current-password" required={Boolean(form.newPassword)} /></label>
-        <label className="field"><span className="label">New password</span><input className="input" type="password" value={form.newPassword} onChange={(event) => setForm({ ...form, newPassword: event.target.value })} autoComplete="new-password" placeholder="8+ characters with a letter and a number" required={Boolean(form.currentPassword)} /></label>
+        <label className="field"><span className="label">New password</span><input className="input" type="password" value={form.newPassword} onChange={(event) => setForm({ ...form, newPassword: event.target.value })} autoComplete="new-password" placeholder="10+ characters, or a 16+ character passphrase" required={Boolean(form.currentPassword)} /></label>
         {error && <p className="alert"><Icon name="error" />{error}</p>}
         <div><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save security settings'}</button></div>
       </form>
@@ -701,6 +726,8 @@ function Settings({ user, onUpdate }) {
 function Console({ user, setUser }) {
   const toast = useToast();
   const [theme, toggleTheme] = useTheme();
+  const [language, setLanguageState] = useState(savedLanguage);
+  useEffect(() => { applyLanguage(language); }, [language]);
   const [section, setSection] = useState(() => { const hash = window.location.hash.slice(1); return IDS.has(hash) ? hash : 'overview'; });
   const [cache, setCache] = useState({});
   const [loading, setLoading] = useState(false);
@@ -797,6 +824,7 @@ function Console({ user, setUser }) {
       case 'users': return <Users data={data} mutate={mutate} />;
       case 'support': return <Support data={data} mutate={mutate} />;
       case 'ai': return <AiConsole data={data} api={api} toast={toast} reload={() => load('ai', true)} />;
+      case 'trust': return <Trust data={data} api={api} toast={toast} reload={() => load('trust', true)} />;
       case 'billing': return <Billing data={data} api={api} download={downloadFile} toast={toast} reload={() => load('billing', true)} />;
       case 'health': return <Health data={data} connected={connected} />;
       case 'settings': return <Settings user={user} onUpdate={setUser} />;
@@ -841,6 +869,7 @@ function Console({ user, setUser }) {
           <span className="topbar-spacer" />
           <span className={`live ${connected ? 'on' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>
           <button type="button" className="btn btn-ghost btn-icon" onClick={() => load(section)} title="Refresh" aria-label="Refresh"><Icon name="refresh" /></button>
+          <button type="button" className="btn btn-ghost btn-sm" translate="no" lang={language === 'ur' ? 'en' : 'ur'} onClick={() => setLanguageState(language === 'ur' ? 'en' : 'ur')} aria-label={language === 'ur' ? 'View in English' : 'اردو میں دیکھیں'}>{language === 'ur' ? 'English' : 'اردو'}</button>
           <button type="button" className="btn btn-ghost btn-icon" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme"><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} /></button>
         </header>
         <div className="content" key={section}>
