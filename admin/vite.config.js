@@ -11,6 +11,8 @@ export default {
       '/socket.io': { target, changeOrigin: true, ws: true },
     },
   },
+
+  
   // Pre-bundle every React entry up front. `react-dom` is only imported from
   // ui.jsx, and discovering it late left the dev server in a reload loop.
   optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-dev-runtime'] },
