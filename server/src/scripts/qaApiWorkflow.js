@@ -129,9 +129,9 @@ async function run() {
     assert(/valid email/i.test(invalidEmail.data.message), 'invalid registration email rejected');
 
     const simplePasswordEmail = `weak-${runId}@dastak.local`;
-    for (const weak of ['weak', '@123', 'admin@123', 'Password123!', 'Lahore@2024']) {
+    for (const weak of ['weak', '@123', 'Ab!1234', 'abcdefg!', 'ABCDEFG!', 'Abcdefgh1']) {
       const rejected = await request('/auth/register', { method: 'POST', body: { name: nameMarker, email: simplePasswordEmail, password: weak }, expected: [400] });
-      assert(/password/i.test(rejected.data.message), `weak password "${weak}" rejected`);
+      assert(/password|letter|character/i.test(rejected.data.message), `weak password "${weak}" rejected`);
     }
     for (const badName of ['@123', '<script>alert(1)</script>', '12345']) {
       const rejected = await request('/auth/register', { method: 'POST', body: { name: badName, email: simplePasswordEmail, password: 'Monsoon-Kite-42' }, expected: [400] });

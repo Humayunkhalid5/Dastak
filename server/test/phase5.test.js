@@ -222,12 +222,12 @@ test('team: invite, accept, seat limit, roles and chat assignment', async (t) =>
   assert.equal(view.body.invite.companyName, 'WA Plumbing');
   assert.equal((await run(team.viewInvite, { params: { token: 'wrong' } })).statusCode, 404);
 
-  const accepted = await run(team.acceptInvite, { params: { token }, body: { name: 'Agent One', password: 'longenough1' } });
+  const accepted = await run(team.acceptInvite, { params: { token }, body: { name: 'Agent One', password: 'Long-enough1' } });
   assert.equal(accepted.statusCode, 201, JSON.stringify(accepted.body));
   const agent = await M.User.findOne({ email: 'agent1@example.test' });
   assert.equal(agent.teamRole, 'agent');
   assert.equal(String(agent.company), String(company._id));
-  assert.equal((await run(team.acceptInvite, { params: { token }, body: { name: 'Again', password: 'longenough1' } })).statusCode, 404, 'one use only');
+  assert.equal((await run(team.acceptInvite, { params: { token }, body: { name: 'Again', password: 'Long-enough1' } })).statusCode, 404, 'one use only');
 
   // Role middleware: an agent cannot manage the team.
   const blocked = fakeRes();

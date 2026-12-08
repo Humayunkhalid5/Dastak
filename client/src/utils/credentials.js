@@ -118,16 +118,21 @@ function phoneProblem(value, { required = false } = {}) {
 }
 
 // New sign-ups (customers, businesses, team members) and their own password
-// changes: only a minimum length, as the business asked. The fuller rules above
+// changes, as the business asked: at least 8 characters with an uppercase
+// letter, a lowercase letter and a special character. The fuller rules above
 // still apply to the Super Admin.
-const SIGNUP_PASSWORD_MIN = 6;
+const SIGNUP_PASSWORD_MIN = 8;
+const SIGNUP_PASSWORD_HINT = `At least ${SIGNUP_PASSWORD_MIN} characters, with an uppercase letter, a lowercase letter and a special character (like ! @ # $).`;
 
 /** Returns an error message, or null when a sign-up password is acceptable. */
 function signupPasswordProblem(password) {
   if (typeof password !== 'string' || !password.length) return 'Enter a password';
   if (password.length < SIGNUP_PASSWORD_MIN) return `Use at least ${SIGNUP_PASSWORD_MIN} characters for your password`;
   if (password.length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters for your password`;
+  if (!/\p{Lu}/u.test(password)) return 'Add at least one uppercase letter (A-Z)';
+  if (!/\p{Ll}/u.test(password)) return 'Add at least one lowercase letter (a-z)';
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) return 'Add at least one special character, like ! @ # $';
   return null;
 }
 
-export { passwordProblem, signupPasswordProblem, SIGNUP_PASSWORD_MIN, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName, PASSWORD_MIN, PASSWORD_MAX, PASSPHRASE_MIN };
+export { passwordProblem, signupPasswordProblem, SIGNUP_PASSWORD_MIN, SIGNUP_PASSWORD_HINT, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName, PASSWORD_MIN, PASSWORD_MAX, PASSPHRASE_MIN };

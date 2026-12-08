@@ -107,7 +107,7 @@ const call = async (route, { method = 'GET', body, token } = {}) => {
 test('sign-up enforces the rules; sign-in cannot be bypassed with operators', async (t) => {
   if (!available) { t.skip('MongoDB is not running'); return; }
   const good = { name: 'Sara Khan', email: 'sara@security.test', password: 'Monsoon-Kite-42', phone: '0300 1234567', address: 'House 1, DHA Lahore', role: 'customer' };
-  for (const [field, value] of [['password', '@123'], ['password', '12345'], ['name', '@123'], ['name', '<img src=x onerror=alert(1)>'], ['email', 'user@123'], ['phone', 'not a phone']]) {
+  for (const [field, value] of [['password', '@123'], ['password', 'Ab!1234'], ['password', 'abcdefg!'], ['password', 'ABCDEFG!'], ['password', 'Abcdefgh'], ['password', 'Abcd1234'], ['name', '@123'], ['name', '<img src=x onerror=alert(1)>'], ['email', 'user@123'], ['phone', 'not a phone']]) {
     const response = await call('/auth/register', { method: 'POST', body: { ...good, [field]: value } });
     assert.equal(response.status, 400, `${field}=${value} → ${response.status}`);
   }
@@ -132,8 +132,8 @@ test('sign-up enforces the rules; sign-in cannot be bypassed with operators', as
   assert.equal(stored.name, 'Sara Ahmed');
   assert.equal((await call('/auth/profile', { method: 'PUT', token: created.data.token, body: { name: '<script>x</script>' } })).status, 400);
   assert.equal((await call('/auth/change-password', { method: 'POST', token: created.data.token, body: { currentPassword: good.password, newPassword: '12345' } })).status, 400);
-  // Sign-ups only need six characters (the business's choice); nothing else is checked.
-  const simple = await call('/auth/register', { method: 'POST', body: { ...good, email: 'simple@security.test', password: 'abc123' } });
+  // Sign-ups need 8+ characters with upper and lower case and a special character (the business's choice); nothing else.
+  const simple = await call('/auth/register', { method: 'POST', body: { ...good, email: 'simple@security.test', password: 'Abcdef!g' } });
   assert.equal(simple.status, 201, JSON.stringify(simple.data));
 });
 
