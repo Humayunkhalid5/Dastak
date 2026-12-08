@@ -16,6 +16,10 @@ const ledgerSchema = new mongoose.Schema({
   baseAmount: { type: Number, required: true },
   payableAmount: { type: Number, required: true },
   receivedAmount: { type: Number, required: true },
+  // The business's share, fixed when the payment is verified (commission set by the Super Admin).
+  commissionPercent: { type: Number, default: 0 },
+  commissionAmount: { type: Number, default: 0 },
+  businessShare: { type: Number, default: null }, // null on rows from before payouts: treat as baseAmount
   paymentChannel: { type: String, enum: ['RAAST', 'JAZZCASH', 'EASYPAISA', 'BANK_IBFT', 'UNKNOWN'], default: 'UNKNOWN' },
   // Stored upper-case; unique so the same bank transaction can never pay for two bookings.
   tid: { type: String, default: null },

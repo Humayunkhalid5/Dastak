@@ -312,9 +312,11 @@ async function fulfil(bookingId, verdict) {
   const proofNotes = booking.raast.proof?.submittedAt
     ? `\n\n--- Customer proof (${booking.raast.proof.submittedAt.toISOString()}) ---\nTID: ${booking.raast.proof.tid || 'not given'}${booking.raast.proof.note ? `\nNote: ${booking.raast.proof.note}` : ''}${booking.raast.proof.screenshotUrl ? '\nScreenshot attached.' : ''}`
     : '';
+  const share = await require('./payouts').shareFor(booking.raast.baseAmount);
   let entry;
   try {
     entry = await PaymentLedger.create({
+      ...share,
       entryId: `LGR-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomInt(100000, 999999)}`,
       booking: booking._id,
       bookingReference: booking.reference,
