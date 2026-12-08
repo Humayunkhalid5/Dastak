@@ -31,6 +31,10 @@ router.post('/payment-checks/:bookingId/approve', asyncHandler(raast.adminApprov
 router.post('/payment-checks/:bookingId/reject', asyncHandler(raast.adminReject));
 router.post('/payment-transcripts/:id/attach', asyncHandler(raast.adminAttachTranscript));
 router.get('/payment-ledger', asyncHandler(raast.adminLedger));
+const payout = require('../controllers/payoutController');
+router.get('/payouts', asyncHandler(payout.adminSummary));
+router.post('/payouts', asyncHandler(payout.adminRecordPayout));
+router.put('/payouts/settings', asyncHandler(payout.adminSetCommission));
 router.get('/payment-ledger/:id', asyncHandler(raast.adminLedgerEntry));
 
 // AI console (Phase 5.5)

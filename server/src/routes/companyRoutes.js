@@ -11,6 +11,9 @@ router.put('/company/settings', protect, requireApprovedCompany, asyncHandler(co
 // Dastak plan invoices (Phase 5.4): owners and managers only.
 const billing = require('../controllers/billingController');
 const { requireTeamRole } = require('../controllers/teamController');
+const payout = require('../controllers/payoutController');
+router.get('/company/payouts', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(payout.companySummary));
+router.put('/company/payout-account', protect, requireApprovedCompany, requireTeamRole('owner'), asyncHandler(payout.updatePayoutAccount));
 router.get('/company/billing/invoices', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(billing.companyList));
 router.get('/company/billing/invoices/:id/pdf', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(billing.companyPdf));
 router.get('/companies/:id', asyncHandler(controller.getCompany));

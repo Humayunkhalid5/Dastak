@@ -52,6 +52,14 @@ const companySchema = new mongoose.Schema({
     aiSuspendedAt: { type: Date, default: null },
     renewsAt: { type: Date, default: null },
   },
+  // Where Dastak sends this business its share of customer payments (set by the owner).
+  payoutAccount: {
+    method: { type: String, enum: ['easypaisa', 'jazzcash', 'bank', ''], default: '' },
+    accountTitle: { type: String, default: '', trim: true, maxlength: 80 },
+    accountNumber: { type: String, default: '', trim: true, maxlength: 40 }, // wallet number or IBAN
+    bankName: { type: String, default: '', trim: true, maxlength: 60 },
+    updatedAt: { type: Date, default: null },
+  },
   aiSettings: {
     enabled: { type: Boolean, default: false },
     mode: { type: String, enum: ['off', 'when_unavailable', 'after_hours', 'ai_first'], default: 'when_unavailable' },
