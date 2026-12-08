@@ -95,7 +95,7 @@ Customers pay for each booking up front by Raast transfer to one Dastak account.
 4. A new random `PAYMENT_WEBHOOK_SECRET` is already in `server/.env`. Generate a fresh one for the live server.
 
 ### 6c. Decisions
-- **Paying businesses.** Money arrives in the Dastak account; paying each business its share (and any commission) is not built yet. Tell Claude how and when you want to pay businesses out.
+- **Paying businesses (built 2026-12-08).** Money arrives in the Dastak account. Each business earns its booking price minus the commission, which is set in the admin console under **Business payouts** (0% until you change it). You send the money from your own Easypaisa, JazzCash or bank app and record it there, and the business sees it live on its **Payouts** page. Each business must add its payout account first. Decide your commission and how often you pay out (weekly is a simple start).
 - **Review time.** When a Super Admin is online they get `HUMAN_REVIEW_TIMEOUT_SECONDS` (120) to decide before the AI verifier steps in. `PAYMENT_WINDOW_MINUTES` (30) is how long a customer has to pay.
 - **Test account.** `npm --prefix server run seed:exempt` creates the one payment-free account from the `EXEMPT_ACCOUNT_*` lines in `server/.env` (password in `EXEMPT_ACCOUNT_PASSWORD`). Only that account is ever exempt.
 
@@ -109,6 +109,18 @@ Customers pay for each booking up front by Raast transfer to one Dastak account.
 11a. **More AI replies per day.** Groq's free tier gives each model about 200,000 tokens a day, roughly 50 chat replies. The backup model (`AI_BACKUP_MODEL=openai/gpt-oss-20b`) adds about 50 more. Do not add keys from extra Groq accounts: Groq's terms forbid that. For more, use Groq's paid Developer tier.
 
 ## F. Deployment (when you want it live)
+
+The full step-by-step guide is `docs/DEPLOY_FREE.md`, and the pilot checklist is `docs/PILOT_ONBOARDING.md`. Nothing has been signed up for or deployed. These are the accounts to create yourself, all on free tiers:
+
+| Account | What for | Sign up |
+|---|---|---|
+| MongoDB Atlas | The database (M0, 512 MB) | https://cloud.mongodb.com |
+| Oracle Cloud | Always Free VM for the API, worker and Redis (asks for a card to verify you) | https://www.oracle.com/cloud/free |
+| Cloudflare | DNS for your domain, plus Pages hosting for the marketplace and admin console | https://dash.cloudflare.com/sign-up |
+| A domain name | The only paid item: a yearly fee from any registrar (or Cloudflare Registrar) | |
+| Resend | Email (invites, approvals, digests) | https://resend.com |
+| GitHub | Already have it. Cloudflare Pages builds from the repo | |
+| Optional: Sentry | Error alerts (free Developer plan) | https://sentry.io |
 
 12. **New `JWT_SECRET`.** The old one is in git history. Generate a new one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` and set it only on the server.
 13. **MongoDB Atlas M0 (free).** Create a cluster at https://cloud.mongodb.com and copy the connection string into `MONGODB_URI`.

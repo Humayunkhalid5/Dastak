@@ -70,6 +70,16 @@ async function mergeDuplicateCustomers() {
   if (extra.length) await Customer.deleteMany({ _id: { $in: extra } });
 }
 
+/** Pakistan's cities, added when missing. Safe on every start, including production. */
+async function seedCities() {
+  const cities = Object.entries(cityGroups).flatMap(([province, names]) => names.map((name) => ({ name, province })));
+  // Only touch the city catalogue when entries are missing (keeps restarts fast).
+  if (await City.countDocuments() < cities.length) {
+    await City.bulkWrite(cities.map((city) => ({ updateOne: { filter: city, update: { $setOnInsert: city }, upsert: true } })), { ordered: false });
+  }
+  return cities;
+}
+
 function generatedCityProviders(cities) {
   const brands = [
     ['Home Solutions', 'Verified home, repair, and installation services for local clients.', 'field-services'],
@@ -202,6 +212,8 @@ async function bootstrap() {
   }
 
   if (process.env.NODE_ENV === 'production') {
+    // The city list is reference data (sign-up and search need it), not demo data.
+    await seedCities();
     const admin = await User.findOne({ role: 'super-admin' }).select('email').lean();
     if (!admin) console.warn('No Super Admin exists. Run npm --prefix server run set-admin with the production MONGODB_URI.');
     else console.log(`Super Admin: ${admin.email}`);
@@ -226,11 +238,7 @@ async function bootstrap() {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
-  const cities = Object.entries(cityGroups).flatMap(([province, names]) => names.map((name) => ({ name, province })));
-  // Only touch the city catalogue when entries are missing (keeps restarts fast).
-  if (await City.countDocuments() < cities.length) {
-    await City.bulkWrite(cities.map((city) => ({ updateOne: { filter: city, update: { $setOnInsert: city }, upsert: true } })), { ordered: false });
-  }
+  const cities = await seedCities();
 
   const providerMap = new Map();
   // SEED_CITY_CATALOGUE=false seeds only the six named demo providers, which
