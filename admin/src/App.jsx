@@ -105,7 +105,7 @@ function useTheme() {
   const [theme, setThemeState] = useState(() => document.documentElement.getAttribute('data-theme') || 'light');
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#07101E' : '#F3F8FC');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0B0F15' : '#F3F8FC');
   }, [theme]);
   const toggle = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -176,65 +176,49 @@ function Login({ onLogin }) {
 
   return (
     <main className="login">
-      <form className="login-form" onSubmit={submit} key={mode}>
-        <Logo />
-        <h1>{changing ? 'Change admin password' : 'Super Admin sign in'}</h1>
-        <p>{changing ? 'Confirm your current password, then choose a new one. It is saved to the database and replaces the old one right away.' : 'Sign in to review companies, jobs and payments.'}</p>
-        <label className="field"><span className="label">Email</span><input className="input" type="email" value={form.email} onChange={set('email')} autoComplete="username" required autoFocus /></label>
-        <PasswordInput label={changing ? 'Current password' : 'Password'} value={form.password} onChange={set('password')} autoComplete="current-password" />
-        {changing && (
-          <>
-            <PasswordInput label="New password" value={form.newPassword} onChange={set('newPassword')} autoComplete="new-password" />
-            <ul className="rules" aria-label="Password rules">
-              {PASSWORD_RULES.map(([label, test]) => <li key={label} className={test(form.newPassword) ? 'ok' : tried ? 'missing' : ''}><Icon name={test(form.newPassword) ? 'check_circle' : 'radio_button_unchecked'} />{label}</li>)}
-            </ul>
-            <PasswordInput label="Confirm new password" value={form.confirmPassword} onChange={set('confirmPassword')} autoComplete="new-password" />
-            {mismatch && <p className="hint-error"><Icon name="error" />Passwords do not match</p>}
-          </>
-        )}
-        {error && <p className="alert"><Icon name="error" />{error}</p>}
-        <button className="btn btn-primary" style={{ height: 44 }} disabled={busy}>{busy ? 'Please wait…' : changing ? 'Change password' : 'Sign in'}</button>
-        <button type="button" className="btn btn-ghost login-switch" onClick={() => switchMode(changing ? 'signin' : 'change')}>
-          <Icon name={changing ? 'arrow_back' : 'key'} />{changing ? 'Back to sign in' : 'Change password'}
-        </button>
-      </form>
-      <aside className="login-aside" aria-hidden="true">
-        {/* Flat 2D illustration: only the four palette colours, no shadows or tilt. */}
-        <svg className="login-art" viewBox="0 0 440 300" role="presentation">
-          <circle cx="370" cy="40" r="92" fill="#A0E0EF" opacity="0.55" />
-          <circle cx="56" cy="262" r="46" fill="none" stroke="#60C1E5" strokeWidth="10" />
-          <g fill="#A0E0EF">{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={300 + i * 18} cy="268" r="4" />)}</g>
-          <rect x="60" y="44" width="280" height="196" rx="18" fill="#FFFFFF" stroke="#A0E0EF" strokeWidth="2" />
-          <rect x="60" y="44" width="280" height="34" rx="18" fill="#A0E0EF" />
-          <rect x="60" y="62" width="280" height="16" fill="#A0E0EF" />
-          <g fill="#1F365D"><circle cx="82" cy="61" r="5" /><circle cx="98" cy="61" r="5" /><circle cx="114" cy="61" r="5" /></g>
-          <rect x="80" y="96" width="92" height="56" rx="10" fill="#005A9C" />
-          <rect x="92" y="110" width="44" height="8" rx="4" fill="#A0E0EF" />
-          <rect x="92" y="126" width="64" height="12" rx="6" fill="#F3F8FC" />
-          <rect x="184" y="96" width="136" height="56" rx="10" fill="#1F365D" />
-          <rect x="196" y="110" width="52" height="8" rx="4" fill="#60C1E5" />
-          <rect x="196" y="126" width="88" height="12" rx="6" fill="#F3F8FC" />
-          <g fill="#60C1E5">
-            <rect x="84" y="196" width="22" height="28" rx="4" /><rect x="114" y="180" width="22" height="44" rx="4" />
-            <rect x="144" y="188" width="22" height="36" rx="4" /><rect x="174" y="166" width="22" height="58" rx="4" fill="#005A9C" />
-          </g>
-          <rect x="214" y="168" width="106" height="10" rx="5" fill="#A0E0EF" />
-          <rect x="214" y="188" width="84" height="10" rx="5" fill="#A0E0EF" />
-          <rect x="214" y="208" width="96" height="10" rx="5" fill="#A0E0EF" />
-          <circle cx="340" cy="230" r="30" fill="#60C1E5" />
-          <path d="M327 230 l9 9 l17 -18" fill="none" stroke="#1F365D" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <div>
-          <span className="login-badge"><LogoMark size={36} /></span>
-          <h2>Dastak admin console</h2>
-          <p>Companies, jobs, payments and support in one place.</p>
-          <ul className="login-points">
-            {[['approval', 'Registration requests'], ['work', 'Jobs'], ['payments', 'Finance'], ['star', 'Ratings & reviews']].map(([icon, label]) => (
-              <li key={label}><span><Icon name={icon} fill /></span>{label}</li>
+      <aside className="login-brand" aria-hidden="true">
+        <div className="login-brand__top">
+          <span className="login-brand__mark"><LogoMark size={30} /></span>
+          <span className="login-brand__name">Dastak <small>Admin</small></span>
+        </div>
+        <div className="login-brand__body">
+          <h2>Run the whole marketplace from one place.</h2>
+          <p>Approve businesses, follow every job and payment, and keep reviews honest.</p>
+          <ul className="login-brand__list">
+            {[['verified', 'Business approvals', 'Check documents and approve new companies.'], ['receipt_long', 'Jobs and payments', 'See every booking, invoice and payout.'], ['gavel', 'Trust and quality', 'Spot fake reviews and off-platform payments.']].map(([icon, title, text]) => (
+              <li key={title}><span className="login-brand__icon"><Icon name={icon} /></span><span><b>{title}</b><small>{text}</small></span></li>
             ))}
           </ul>
         </div>
+        <p className="login-brand__foot"><Icon name="lock" />For authorised Dastak staff only. Every action is logged.</p>
       </aside>
+      <section className="login-main">
+        <form className="login-form" onSubmit={submit} key={mode}>
+          <div className="login-mobile-logo"><Logo /></div>
+          <div className="login-form__head">
+            <h1>{changing ? 'Change your password' : 'Sign in to the console'}</h1>
+            <p>{changing ? 'Confirm your current password, then choose a new one. Other admin sessions are signed out.' : 'Use your Super Admin email and password.'}</p>
+          </div>
+          <label className="field"><span className="label">Email</span><input className="input" type="email" value={form.email} onChange={set('email')} autoComplete="username" placeholder="you@company.com" required autoFocus /></label>
+          <PasswordInput label={changing ? 'Current password' : 'Password'} value={form.password} onChange={set('password')} autoComplete="current-password" />
+          {changing && (
+            <>
+              <PasswordInput label="New password" value={form.newPassword} onChange={set('newPassword')} autoComplete="new-password" />
+              <ul className="rules" aria-label="Password rules">
+                {PASSWORD_RULES.map(([label, test]) => <li key={label} className={test(form.newPassword) ? 'ok' : tried ? 'missing' : ''}><Icon name={test(form.newPassword) ? 'check_circle' : 'radio_button_unchecked'} />{label}</li>)}
+              </ul>
+              <PasswordInput label="Confirm new password" value={form.confirmPassword} onChange={set('confirmPassword')} autoComplete="new-password" />
+              {mismatch && <p className="hint-error"><Icon name="error" />Passwords do not match</p>}
+            </>
+          )}
+          {error && <p className="alert"><Icon name="error" />{error}</p>}
+          <button className="btn btn-primary login-submit" disabled={busy}>{busy ? 'Please wait…' : changing ? 'Change password' : 'Sign in'}{!busy && <Icon name="arrow_forward" />}</button>
+          <div className="login-divider" />
+          <button type="button" className="btn btn-ghost login-switch" onClick={() => switchMode(changing ? 'signin' : 'change')}>
+            <Icon name={changing ? 'arrow_back' : 'key'} />{changing ? 'Back to sign in' : 'Change password'}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }

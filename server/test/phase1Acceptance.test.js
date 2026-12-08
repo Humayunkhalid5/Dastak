@@ -20,6 +20,10 @@ let M = {};
 let fx = {};
 const skip = (t) => { if (!available) { t.skip('MongoDB is not running'); return true; } return false; };
 const pkt = (iso) => new Date(`${iso}+05:00`); // Pakistan local time
+// Test nights sit a month ahead of today, so messages the system writes with the real
+// clock never land after them (fixed dates broke once the real date passed them).
+const DAY = (offset) => new Date(Date.now() + (30 + offset) * 86_400_000).toISOString().slice(0, 10);
+const D0 = DAY(0), D1 = DAY(1), D2 = DAY(2);
 let n = 0;
 
 test.before(async () => {
@@ -56,22 +60,22 @@ test('1. message at 23:00 gets one away message that names the 10:00 opening', a
   if (skip(t)) return;
   const { processReplyJob } = require('../src/ai/chatAgent');
   const booking = await conversation();
-  await customerSays(booking, 'Pipe leak, can someone come?', pkt('2026-12-07T23:00:00'));
-  const result = await processReplyJob({ id: 'p1-a', data: { bookingId: String(booking._id) } }, { now: pkt('2026-12-07T23:01:30') });
+  await customerSays(booking, 'Pipe leak, can someone come?', pkt(`${D0}T23:00:00`));
+  const result = await processReplyJob({ id: 'p1-a', data: { bookingId: String(booking._id) } }, { now: pkt(`${D0}T23:01:30`) });
   assert.equal(result.sent, 'away', JSON.stringify(result));
   const [notice] = await away(booking);
   assert.match(notice.text, /tomorrow at 10:00/);
   assert.match(notice.text, /Phase One Plumbing is closed/);
 
   // Same night, 05:00: still the same closed period → no second notice.
-  await customerSays(booking, 'Hello?', pkt('2026-12-08T05:00:00'));
-  const again = await processReplyJob({ id: 'p1-b', data: { bookingId: String(booking._id) } }, { now: pkt('2026-12-08T05:01:30') });
+  await customerSays(booking, 'Hello?', pkt(`${D1}T05:00:00`));
+  const again = await processReplyJob({ id: 'p1-b', data: { bookingId: String(booking._id) } }, { now: pkt(`${D1}T05:01:30`) });
   assert.equal(again.skipped, 'away_already_sent');
   assert.equal((await away(booking)).length, 1);
 
   // Next night (after the shop opened and closed again) → a new notice.
-  await customerSays(booking, 'Still waiting', pkt('2026-12-08T22:30:00'));
-  const nextNight = await processReplyJob({ id: 'p1-c', data: { bookingId: String(booking._id) } }, { now: pkt('2026-12-08T22:31:30') });
+  await customerSays(booking, 'Still waiting', pkt(`${D1}T22:30:00`));
+  const nextNight = await processReplyJob({ id: 'p1-c', data: { bookingId: String(booking._id) } }, { now: pkt(`${D1}T22:31:30`) });
   assert.equal(nextNight.sent, 'away');
   assert.equal((await away(booking)).length, 2);
 });
@@ -81,7 +85,7 @@ test('2. with the workspace open (presence online) no away message is sent', asy
   const presence = require('../src/realtime/presence');
   const { processReplyJob } = require('../src/ai/chatAgent');
   const booking = await conversation();
-  const now = pkt('2026-12-07T23:10:00');
+  const now = pkt(`${D0}T23:10:00`);
   await customerSays(booking, 'Anyone there?', new Date(now.getTime() - 90000));
   await presence.touch(fx.company._id, 'socket-1', now.getTime());
   const original = Date.now;
@@ -98,7 +102,7 @@ test('a free-tier rate limit retries once, then falls back to the away message',
   if (skip(t)) return;
   const { processReplyJob } = require('../src/ai/chatAgent');
   const booking = await conversation();
-  const now = pkt('2026-12-09T23:40:00');
+  const now = pkt(`${D2}T23:40:00`);
   await customerSays(booking, 'Price?', new Date(now.getTime() - 90000));
   const limited = async () => ({ handled: false, reason: 'rate_limited', retryAfterSeconds: 20 });
   const first = await processReplyJob({ id: 'p1-r1', data: { bookingId: String(booking._id) } }, { now, runAgent: limited });
@@ -114,9 +118,9 @@ test('a staff reply before the job runs keeps the system quiet', async (t) => {
   if (skip(t)) return;
   const { processReplyJob } = require('../src/ai/chatAgent');
   const booking = await conversation();
-  await customerSays(booking, 'Hi', pkt('2026-12-07T23:20:00'));
-  await M.ChatMessage.create({ booking: booking._id, company: fx.company._id, customer: fx.customer._id, sender: fx.owner._id, senderRole: 'company', text: 'Hi Sara!', createdAt: pkt('2026-12-07T23:20:30') });
-  const result = await processReplyJob({ id: 'p1-e', data: { bookingId: String(booking._id) } }, { now: pkt('2026-12-07T23:21:30') });
+  await customerSays(booking, 'Hi', pkt(`${D0}T23:20:00`));
+  await M.ChatMessage.create({ booking: booking._id, company: fx.company._id, customer: fx.customer._id, sender: fx.owner._id, senderRole: 'company', text: 'Hi Sara!', createdAt: pkt(`${D0}T23:20:30`) });
+  const result = await processReplyJob({ id: 'p1-e', data: { bookingId: String(booking._id) } }, { now: pkt(`${D0}T23:21:30`) });
   assert.equal(result.skipped, 'already_answered');
 });
 

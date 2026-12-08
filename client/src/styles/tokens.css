@@ -75,62 +75,64 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  /* Dark theme: near-neutral blue-grey surfaces (#0B0F15, #12171F, #181E28) so the
+     palette blues read as accents instead of flooding every surface. */
 
-  --canvas: 7 16 30;            /* #07101E */
-  --surface: 13 27 48;          /* #0D1B30 */
-  --raised: 19 37 64;           /* #132540 */
-  --sunken: 9 20 37;
-  --ink: 232 242 250;
-  --muted: 160 186 212;
-  --subtle: 128 155 186;
-  --line: 31 54 93;             /* #1F365D */
-  --line-strong: 46 76 120;
+  --canvas: 11 15 21;
+  --surface: 18 23 31;
+  --raised: 24 30 40;
+  --sunken: 14 18 25;
+  --ink: 230 236 243;
+  --muted: 164 176 192;
+  --subtle: 124 137 155;
+  --line: 38 46 58;
+  --line-strong: 56 66 82;
   --navy: 31 54 93;
   --steel: 96 193 229;
-  --mist: 24 42 70;
+  --mist: 28 36 48;
 
-  --brand: 0 104 179;          /* #0068B3, white text 5.9:1 */
-  --brand-hover: 0 120 200;
-  --brand-soft: 12 38 68;
-  --brand-fg: 160 224 239;        /* #A0E0EF */
-  --brand-line: 28 72 118;
+  --brand: 0 90 156;
+  --brand-hover: 0 104 179;
+  --brand-soft: 15 34 54;
+  --brand-fg: 96 193 229;
+  --brand-line: 26 58 90;
   --brand-on: 255 255 255;
 
   --accent: 96 193 229;
-  --accent-soft: 10 44 62;
+  --accent-soft: 14 36 50;
   --accent-fg: 160 224 239;
-  --accent-line: 28 88 114;
+  --accent-line: 30 70 92;
 
-  --success: 160 224 239;
-  --success-soft: 12 38 68;
+  --success: 96 193 229;
+  --success-soft: 14 36 50;
   --success-fg: 160 224 239;
-  --success-line: 28 72 118;
+  --success-line: 30 70 92;
 
   --warning: 96 193 229;
-  --warning-soft: 10 44 62;
+  --warning-soft: 16 38 52;
   --warning-fg: 96 193 229;
-  --warning-line: 28 88 114;
+  --warning-line: 30 70 92;
 
   --danger: 248 113 113;
   --danger-soft: 48 18 24;
   --danger-fg: 252 165 165;
   --danger-line: 107 36 48;
 
-  --info: 0 120 200;
-  --info-soft: 13 34 62;
+  --info: 96 193 229;
+  --info-soft: 20 32 50;
   --info-fg: 160 224 239;
-  --info-line: 31 54 93;
+  --info-line: 40 56 80;
 
-  --violet: 160 224 239;         /* #A0E0EF */
-  --violet-soft: 17 40 70;
+  --violet: 160 224 239;
+  --violet-soft: 22 34 50;
   --violet-fg: 160 224 239;
-  --violet-line: 31 54 93;
+  --violet-line: 40 56 80;
 
   --shadow-xs: 0 1px 0 rgb(255 255 255 / 0.02) inset;
   --shadow-card: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 10px 30px -12px rgb(0 0 0 / 0.6);
   --shadow-pop: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 30px 70px -20px rgb(0 0 0 / 0.8);
   --shadow-glow: 0 12px 34px -10px rgb(96 193 229 / 0.45);
 
-  --header-bg: 7 16 30;
+  --header-bg: 11 15 21;
   --map-filter: invert(0.92) hue-rotate(195deg) saturate(0.55) brightness(0.92) contrast(0.92);
 }

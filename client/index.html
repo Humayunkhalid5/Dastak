@@ -37,7 +37,7 @@
           root.setAttribute('data-theme', theme);
           if (theme === 'dark') root.classList.add('dark');
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#07101E' : '#F3F8FC');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0F15' : '#F3F8FC');
         } catch (e) {}
       })();
     </script>
@@ -51,7 +51,7 @@
     <style>
       /* Boot splash: visible until React mounts, matches the in-app loader. */
       html { background: #F3F8FC; }
-      html[data-theme='dark'] { background: #07101E; }
+      html[data-theme='dark'] { background: #0B0F15; }
       #boot { position: fixed; inset: 0; display: grid; place-items: center; }
       #boot svg { width: 56px; height: 56px; animation: boot-pulse 1.2s ease-in-out infinite; }
       @keyframes boot-pulse { 50% { opacity: .45; transform: scale(.94); } }

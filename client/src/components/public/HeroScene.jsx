@@ -13,9 +13,9 @@ const PALETTES = {
     sky: 0xffffff, ground: 0xa0e0ef, hemi: 1.6, sun: 2.2,
   },
   dark: {
-    road: 0x07101e, block: 0x132540, buildings: [0x1f365d, 0x22406b, 0x284a7a, 0x1a2f52], tower: 0x005a9c, towerEmissive: 0x005a9c,
-    tree: 0x60c1e5, route: 0x1f365d, trail: 0x60c1e5, van: 0xa0e0ef, pending: 0x60c1e5, done: 0xa0e0ef, beacon: 0x60c1e5,
-    sky: 0xa0e0ef, ground: 0x07101e, hemi: 1.15, sun: 1.7,
+    road: 0x0b0f15, block: 0x181e28, buildings: [0x222b38, 0x283240, 0x2e3a4a, 0x1d2530], tower: 0x005a9c, towerEmissive: 0x005a9c,
+    tree: 0x60c1e5, route: 0x2a3a50, trail: 0x60c1e5, van: 0xa0e0ef, pending: 0x60c1e5, done: 0xa0e0ef, beacon: 0x60c1e5,
+    sky: 0xa0e0ef, ground: 0x0b0f15, hemi: 1.15, sun: 1.7,
   },
 };
 
