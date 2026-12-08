@@ -381,3 +381,7 @@ body, [data-theme='dark'] body { background-image: none !important; }
 .tone-info { background: rgb(31 54 93 / 0.08); color: #1F365D; }
 .tone-violet { background: rgb(160 224 239 / 0.35); color: #1F365D; }
 [data-theme='dark'] .tone-info { background: rgb(160 224 239 / 0.08); color: #A0E0EF; }
+
+/* Raast payments: verbatim bank alert text */
+.transcript { margin: 6px 0 0; padding: 12px 14px; border: 1px solid rgb(var(--line)); border-radius: 12px; background: rgb(var(--sunken, var(--canvas))); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.content > * { min-width: 0; }

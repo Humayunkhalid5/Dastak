@@ -16,7 +16,7 @@ function Bookings() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('active');
   const [invoiceFor, setInvoiceFor] = useState(null);
-  const { data, error, loading, refresh } = useLiveQuery('/bookings', { events: ['booking:created', 'booking:updated'] });
+  const { data, error, loading, refresh } = useLiveQuery('/bookings', { events: ['booking:created', 'booking:updated', 'payment:event'] });
   const { data: reviewData } = useLiveQuery('/reviews', { events: ['review:created'] });
   const reviewed = useMemo(() => new Set((reviewData?.reviews || []).map((review) => String(review.booking?._id || review.booking))), [reviewData]);
 
@@ -53,6 +53,9 @@ function Bookings() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-[15.5px] font-semibold">{(booking.quantity || 1) > 1 ? `${booking.quantity} × ` : ''}{booking.serviceSnapshot?.name}</h2>
                       <StatusBadge status={booking.status} fulfillment={mode} />
+                      {booking.status !== 'Cancelled' && booking.raast?.state === 'PENDING_PAYMENT' && <span className="badge badge-warning">Payment needed</span>}
+                      {['EXPIRED', 'REJECTED'].includes(booking.raast?.state) && booking.status !== 'Cancelled' && <span className="badge badge-danger">Payment not received</span>}
+                      {['AWAITING_VERIFICATION', 'NEEDS_MANUAL_REVIEW'].includes(booking.raast?.state) && <span className="badge badge-info">Checking payment</span>}
                     </div>
                     <p className="mt-0.5 text-[13px] text-muted">{booking.company?.name} · <span className="font-mono text-[12px]">{booking.reference}</span></p>
                     <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-subtle">
@@ -72,7 +75,9 @@ function Bookings() {
                   {DONE.includes(booking.status) && !reviewed.has(String(booking._id)) && <button type="button" className="btn btn-soft btn-sm" onClick={() => navigate(`${ROUTES.serviceReview}?bookingId=${booking._id}`, { state: { bookingId: booking._id } })}><span className="material-symbols-outlined">star</span>Rate</button>}
                   {booking.status === 'Cancelled' || DONE.includes(booking.status)
                     ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(ROUTES.customizeBooking, { state: { companyId: booking.company?.slug || booking.company?._id, companyName: booking.company?.name, service: booking.serviceSnapshot?.name } })}><span className="material-symbols-outlined">replay</span>Book again</button>
-                    : <button type="button" className="btn btn-primary btn-sm" onClick={track}><span className="material-symbols-outlined">{way.tracking ? 'my_location' : 'timeline'}</span>{way.tracking ? 'Track live' : 'View progress'}</button>}
+                    : ['PENDING_PAYMENT', 'EXPIRED', 'REJECTED'].includes(booking.raast?.state)
+                      ? <button type="button" className="btn btn-primary btn-sm" onClick={track}><span className="material-symbols-outlined">qr_code_2</span>Pay now</button>
+                      : <button type="button" className="btn btn-primary btn-sm" onClick={track}><span className="material-symbols-outlined">{way.tracking ? 'my_location' : 'timeline'}</span>{way.tracking ? 'Track live' : 'View progress'}</button>}
                 </div>
               </article>
             );

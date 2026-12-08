@@ -45,4 +45,8 @@ function validateBusinessLicense(value) {
   return parseDataUrl(value, { label: 'Business license', allowedTypes: LICENSE_TYPES, maxBytes: 5 * 1024 * 1024 });
 }
 
-module.exports = { validateLogo, validateAvatar, validateBusinessLicense };
+function validatePaymentProof(value) {
+  return parseDataUrl(value, { label: 'Payment screenshot', allowedTypes: IMAGE_TYPES, maxBytes: 3 * 1024 * 1024 });
+}
+
+module.exports = { validateLogo, validateAvatar, validateBusinessLicense, validatePaymentProof };

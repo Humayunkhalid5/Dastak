@@ -8,6 +8,7 @@ import useBookingActions, { nextAction } from '../../../components/company/useBo
 import { bookingFulfillment, fulfillmentOf } from '../../../constants/fulfillment';
 import { Alert, Avatar, EmptyState, SkeletonRows, StatusBadge, Tabs, Spinner } from '../../../components/ui';
 import { downloadCsv, formatCurrency, formatDateTime } from '../../../utils/helpers';
+import PaymentStateBadge, { paymentLocked } from '../../../components/common/PaymentStateBadge';
 
 const GROUPS = {
   open: ['Pending'],
@@ -71,7 +72,7 @@ export default function CompanyBookings() {
     advance: (booking) => { touch(booking); return baseActions.advance(booking, { staffManaged }); },
     recordPayment: (booking) => { touch(booking); return baseActions.recordPayment(booking); },
   };
-  const { data, error, loading, refresh } = useLiveQuery('/bookings', { events: ['booking:created', 'booking:updated'] });
+  const { data, error, loading, refresh } = useLiveQuery('/bookings', { events: ['booking:created', 'booking:updated', 'payment:event'] });
   const { data: staffData } = useLiveQuery('/technicians', { events: ['booking:updated', 'workspace:updated'] });
   const staff = staffData?.technicians || [];
   const label = workspace.requestLabel || 'Requests';
@@ -125,13 +126,14 @@ export default function CompanyBookings() {
                   <span className="grid shrink-0 justify-items-end gap-1.5">
                     <span className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(booking.pricing?.finalTotal)}</span>
                     <StatusBadge status={booking.status} fulfillment={bookingFulfillment(booking)} />
+                    <PaymentStateBadge booking={booking} />
                   </span>
                 </button>
                 {tab === 'inquiries' ? (
                   <button type="button" className="btn btn-soft btn-sm justify-self-end" onClick={() => navigate('/company/chat', { state: { bookingId: booking._id } })}><span className="material-symbols-outlined">chat</span>Reply</button>
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    {staffManaged ? <StaffSelect booking={booking} staff={staff} onAssign={actions.assign} disabled={actions.busy === booking._id} /> : <span />}
+                    {staffManaged ? <StaffSelect booking={booking} staff={staff} onAssign={actions.assign} disabled={actions.busy === booking._id || paymentLocked(booking)} /> : <span />}
                     <RowActions booking={booking} actions={actions} staffManaged={staffManaged} onOpen={(item) => setOpenId(item._id)} />
                   </div>
                 )}
@@ -152,8 +154,8 @@ export default function CompanyBookings() {
                     </td>
                     <td><p className="max-w-[240px] truncate font-medium" title={booking.serviceSnapshot?.name}>{(booking.quantity || 1) > 1 ? `${booking.quantity} × ` : ''}{booking.serviceSnapshot?.name}</p><p className="flex max-w-[240px] items-center gap-2 truncate text-[12px] text-subtle"><FulfillmentTag booking={booking} />{fulfillmentOf(bookingFulfillment(booking)).needsAddress && <span className="truncate">{booking.location}</span>}</p></td>
                     <td className="hidden whitespace-nowrap text-muted 2xl:table-cell">{formatDateTime(booking.scheduledAt)}</td>
-                    <td><StatusBadge status={booking.status} fulfillment={bookingFulfillment(booking)} /></td>
-                    {staffManaged && <td>{tab === 'inquiries' ? <span className="text-subtle">—</span> : <StaffSelect booking={booking} staff={staff} onAssign={actions.assign} disabled={actions.busy === booking._id} />}</td>}
+                    <td><div className="flex flex-col items-start gap-1"><StatusBadge status={booking.status} fulfillment={bookingFulfillment(booking)} /><PaymentStateBadge booking={booking} /></div></td>
+                    {staffManaged && <td>{tab === 'inquiries' ? <span className="text-subtle">—</span> : <StaffSelect booking={booking} staff={staff} onAssign={actions.assign} disabled={actions.busy === booking._id || paymentLocked(booking)} />}</td>}
                     <td className="whitespace-nowrap text-right font-semibold tabular-nums">{formatCurrency(booking.pricing?.finalTotal)}</td>
                     <td>{tab === 'inquiries' ? <div className="flex justify-end"><button type="button" className="btn btn-soft btn-sm" onClick={() => navigate('/company/chat', { state: { bookingId: booking._id } })}><span className="material-symbols-outlined">chat</span>Reply</button></div> : <RowActions booking={booking} actions={actions} staffManaged={staffManaged} onOpen={(item) => setOpenId(item._id)} />}</td>
                   </tr>

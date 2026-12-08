@@ -4,6 +4,7 @@ import { ROUTES } from '../../../constants';
 import api from '../../../services/api';
 import { usePageChrome } from '../../../hooks/usePageChrome';
 import { useFeedback } from '../../../hooks/useFeedback';
+import { useAuth } from '../../../hooks/useAuth';
 import { Alert, LifecycleRail, Spinner } from '../../../components/ui';
 import { formatCurrency } from '../../../utils/helpers';
 import { readDraft, clearDraft, totals, slotLabel } from './bookingDraft';
@@ -30,6 +31,9 @@ function BookingSummary() {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useFeedback();
+  const { user } = useAuth();
+  // Everyone pays up front by free Raast transfer, except the owner's test account.
+  const prepay = !user?.paymentExempt;
   const draft = location.state?.companyId ? location.state : readDraft();
   const [method, setMethod] = useState('cash');
   const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
@@ -68,7 +72,9 @@ function BookingSummary() {
       });
       const bookingId = booking?._id || booking?.id;
       clearDraft();
-      if (method === 'card') {
+      if (prepay) {
+        toast.success(`${isOrder ? 'Order' : 'Booking'} ${booking?.reference || ''} saved. Pay now to confirm it.`, { title: 'One step left' });
+      } else if (method === 'card') {
         try {
           const checkout = await api.post(`/payments/checkout/${bookingId}`, {});
           if (checkout?.checkoutUrl) { window.location.assign(checkout.checkoutUrl); return; }
@@ -103,6 +109,15 @@ function BookingSummary() {
           </div>
         </section>
 
+        {prepay ? (
+        <section className="card card-pad">
+          <h2 className="card-title">Payment</h2>
+          <div className="mt-4 flex gap-3 rounded-2xl border border-brand bg-brand-soft/50 p-4 ring-1 ring-brand">
+            <span className="material-symbols-outlined text-brand-fg">qr_code_2</span>
+            <span><span className="block text-[14px] font-semibold">Raast transfer (free)</span><span className="mt-0.5 block text-[12.5px] text-muted">After you confirm, you get a QR code and an exact amount. Pay from any bank app, JazzCash or Easypaisa within 30 minutes. The business starts once it is confirmed.</span></span>
+          </div>
+        </section>
+        ) : (
         <section className="card card-pad">
           <h2 className="card-title">Payment method</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -113,7 +128,9 @@ function BookingSummary() {
               </button>
             ))}
           </div>
+          <p className="mt-3 text-[12px] text-subtle">Test account: no payment is needed for your bookings.</p>
         </section>
+        )}
 
         <section className="card card-pad">
           <h2 className="card-title">What happens next</h2>
@@ -135,7 +152,7 @@ function BookingSummary() {
         <div className="grid gap-3 border-t border-line bg-sunken/40 p-5">
           <Alert>{error}</Alert>
           <button type="button" onClick={confirm} disabled={submitting} className="btn btn-primary btn-lg w-full">
-            {submitting ? <><Spinner /> Confirming</> : isOrder ? 'Place order' : 'Confirm booking'}
+            {submitting ? <><Spinner /> Confirming</> : prepay ? 'Confirm and pay' : isOrder ? 'Place order' : 'Confirm booking'}
           </button>
           <p className="text-center text-[12px] text-subtle">Prices come from the business's live catalogue. Cancel free until it is under way.</p>
         </div>

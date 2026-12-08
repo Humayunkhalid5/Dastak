@@ -6,6 +6,7 @@ import useBookingActions from '../../../components/company/useBookingActions';
 import { Alert, Avatar, EmptyState, Skeleton, SkeletonRows, StatusBadge, Spinner } from '../../../components/ui';
 import { formatCurrency, formatDateTime, timeAgo } from '../../../utils/helpers';
 import { bookingFulfillment, fulfillmentOf } from '../../../constants/fulfillment';
+import PaymentStateBadge from '../../../components/common/PaymentStateBadge';
 
 function Meter({ label, value, display, tone = 'brand' }) {
   return (
@@ -19,7 +20,7 @@ function Meter({ label, value, display, tone = 'brand' }) {
 export default function CompanyDispatch() {
   const { workspace } = useWorkspace();
   const actions = useBookingActions();
-  const { data, error, loading, refresh } = useLiveQuery('/bookings', { events: ['booking:created', 'booking:updated'] });
+  const { data, error, loading, refresh } = useLiveQuery('/bookings', { events: ['booking:created', 'booking:updated', 'payment:event'] });
   // Smart Dispatch ranks people who travel: on-site visits and deliveries.
   const queue = useMemo(() => (data?.bookings || []).filter((booking) => ['Pending', 'Assigned'].includes(booking.status) && booking.serviceSnapshot?.category !== 'Inquiry' && fulfillmentOf(bookingFulfillment(booking)).tracking).sort((a, b) => (a.status === b.status ? new Date(a.scheduledAt) - new Date(b.scheduledAt) : a.status === 'Pending' ? -1 : 1)), [data]);
   const [selectedId, setSelectedId] = useState('');
@@ -59,7 +60,7 @@ export default function CompanyDispatch() {
                         <p className="truncate text-[14px] font-semibold">{booking.serviceSnapshot?.name}</p>
                         <p className="truncate text-[12.5px] text-muted">{booking.customerName} · <span className="font-mono">{booking.reference}</span></p>
                       </div>
-                      <StatusBadge status={booking.status} />
+                      <StatusBadge status={booking.status} /><PaymentStateBadge booking={booking} />
                     </div>
                     <p className="mt-2 flex items-center gap-3 text-[12px] text-subtle">
                       <span className="inline-flex items-center gap-1"><span className="material-symbols-outlined text-[15px]">schedule</span>{formatDateTime(booking.scheduledAt)}</span>

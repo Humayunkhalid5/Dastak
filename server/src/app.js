@@ -111,6 +111,10 @@ app.get('/api/health', (req, res) => res.json({
   timestamp: new Date().toISOString(),
 }));
 
+// Free Raast payments: bank / wallet alerts forwarded by an SMS or email forwarder (X-Webhook-Secret).
+app.post('/api/webhooks/payment-transcript', rateLimit({ windowMs: 60_000, max: 120, scope: 'payment-webhook' }), (req, res, next) => {
+  Promise.resolve(require('./controllers/raastPaymentController').transcriptWebhook(req, res)).catch(next);
+});
 app.use('/api', require('./routes/authRoutes'));
 app.use('/api', require('./routes/companyRoutes'));
 app.use('/api', require('./routes/bookingRoutes'));

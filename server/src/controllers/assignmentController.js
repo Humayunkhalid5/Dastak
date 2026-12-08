@@ -20,6 +20,8 @@ exports.assignTechnician = async (req, res) => {
   if (!['Pending', 'Assigned'].includes(booking.status)) {
     return res.status(409).json({ message: 'Only pending or assigned bookings can be assigned' });
   }
+  const unpaid = require('../payments/service').paymentBlocks(booking);
+  if (unpaid) return res.status(409).json({ message: unpaid });
 
   const technician = await Technician.findOne({ _id: technicianId, company: req.company._id });
   if (!technician) return res.status(404).json({ message: 'Technician not found for this company' });

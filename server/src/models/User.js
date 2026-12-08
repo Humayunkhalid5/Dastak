@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
   password: { type: String, required: true, select: false },
   role: { type: String, enum: ['customer', 'company', 'super-admin'], default: 'customer', index: true },
+  // The owner's single test account: skips booking prepayment. Set only by `npm run seed:exempt`, never through the API.
+  paymentExempt: { type: Boolean, default: false },
   company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', default: null, index: true },
   // Company team (Phase 5.6): owner and manager run the workspace; agents
   // answer chats and handle jobs. Off-duty members do not count as "online"

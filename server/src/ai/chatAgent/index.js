@@ -188,7 +188,9 @@ function awayText(company, availability, now) {
   const custom = String(company.aiSettings?.awayMessage || '').trim();
   const opening = describeOpening(availability.nextOpenAt, company.aiSettings || {}, now);
   if (custom) return opening && !custom.includes('{opening}') ? custom : custom.replace('{opening}', opening || 'soon');
-  const reason = availability.reason === 'closed' ? `${company.name} is closed right now` : `The ${company.name} team is away right now`;
+  const reason = availability.reason === 'closed' ? `${company.name} is closed right now`
+    : availability.reason === 'manual_busy' ? `The ${company.name} team is busy with other customers right now`
+      : `The ${company.name} team is away right now`;
   return `Thanks for your message! ${reason}${opening ? `, and we open ${opening}` : ''}. The team will reply as soon as they're back.`;
 }
 

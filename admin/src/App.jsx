@@ -4,6 +4,7 @@ import { io } from '../../client/node_modules/socket.io-client/dist/socket.io.es
 import AiConsole from './AiConsole.jsx';
 import Billing from './Billing.jsx';
 import Trust from './Trust.jsx';
+import { PaymentChecks, PaymentLogs } from './RaastPayments.jsx';
 import { passwordProblem, PASSWORD_MIN } from './credentials.js';
 import { applyLanguage, savedLanguage } from './i18n/index.js';
 import { DataTable, Empty, Icon, Logo, LogoMark, Modal, Skeleton, Status, ToastProvider, useToast } from './ui.jsx';
@@ -19,6 +20,8 @@ const SECTIONS = [
   ]],
   ['Operations', [
     ['bookings', 'work', 'Jobs'],
+    ['paychecks', 'fact_check', 'Payment checks'],
+    ['paylogs', 'account_balance', 'Payment logs'],
     ['payments', 'payments', 'Finance'],
     ['billing', 'receipt_long', 'Plan billing'],
     ['reviews', 'star', 'Ratings & reviews'],
@@ -42,6 +45,8 @@ const DESCRIPTIONS = {
   removal: 'Control portal access and marketplace visibility',
   trust: 'Fake reviews, duplicate businesses, spam and off-platform payment signals',
   bookings: 'All jobs across the platform',
+  paychecks: 'Raast payments waiting for a person, and bank alerts that matched no booking',
+  paylogs: 'Payment & Fulfillment Logs: every verified booking payment, permanent',
   payments: 'Recorded revenue and the payment ledger',
   billing: 'Monthly plan invoices for businesses and their payments',
   reviews: 'Published customer feedback',
@@ -53,7 +58,7 @@ const DESCRIPTIONS = {
   ai: 'Assistant usage, plans, safety review and the platform AI switch',
 };
 const IDS = new Set(FLAT.map(([id]) => id));
-const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
+const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
 const TOKEN_KEY = 'dastak-admin-token';
 const store = (method, key, value) => { try { return method === 'get' ? localStorage.getItem(key) : method === 'set' ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return null; } };
 
@@ -720,6 +725,9 @@ function Console({ user, setUser }) {
   const [confirmState, setConfirmState] = useState(null);
   const [doc, setDoc] = useState(null);
   const [drawer, setDrawer] = useState(false);
+  const [payTick, setPayTick] = useState(0);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const sectionRef = useRef(section);
   sectionRef.current = section;
 
@@ -758,10 +766,21 @@ function Console({ user, setUser }) {
     socket.on('connect', () => { setConnected(true); refresh(); });
     socket.on('disconnect', () => setConnected(false));
     socket.on('platform:updated', refresh);
+    // Raast payments: full details live, the check queue badge and a heads-up when a person is needed.
+    socket.on('payment:event', (event) => {
+      setPayTick((value) => value + 1);
+      load('paychecks', true);
+      const who = `${event?.reference || ''}${event?.customerName ? ` · ${event.customerName}` : ''}`;
+      const amount = `Rs. ${Number(event?.receivedAmount ?? event?.payableAmount ?? 0).toLocaleString('en-PK', { minimumFractionDigits: 2 })}`;
+      if (event?.type === 'payment:needs-review') toastRef.current(`Payment to check: ${who}, ${amount}${event.tid ? `, TID ${event.tid}` : ''}. The AI verifier takes over if nobody decides.`);
+      else if (event?.type === 'payment:needs-manual-review') toastRef.current(`Needs a person: ${who}. ${event.aiReasoning || event.reviewReason || ''}`, 'error');
+      else if (event?.type === 'payment:approved') toastRef.current(`Paid: ${who}, ${amount} (${event.verifiedByType === 'AI_AGENT' ? 'AI verifier' : 'human admin'})`);
+    });
     return () => { window.clearTimeout(timer); socket.disconnect(); };
   }, [load]);
 
   useEffect(() => { if (!cache['/overview']) load('overview', true); }, [cache, load]);
+  useEffect(() => { load('paychecks', true); }, [load]);
 
   const mutate = (path, body, prompt) => {
     const run = async () => {
@@ -792,6 +811,7 @@ function Console({ user, setUser }) {
   const ready = section === 'settings' || Boolean(cache[ENDPOINT[section]]);
   const pendingCount = (cache['/overview']?.pendingCompanies || []).length;
   const openTickets = cache['/overview']?.metrics?.openSupport || 0;
+  const paymentChecks = (cache['/payment-checks']?.bookings || []).length;
   const title = FLAT.find(([id]) => id === section)?.[2];
 
   const body = useMemo(() => {
@@ -804,6 +824,8 @@ function Console({ user, setUser }) {
       case 'removal': return <Access data={data} mutate={mutate} />;
       case 'bookings': return <Bookings data={data} />;
       case 'payments': return <Payments data={data} />;
+      case 'paychecks': return <PaymentChecks data={data} api={api} toast={toast} reload={() => load('paychecks', true)} />;
+      case 'paylogs': return <PaymentLogs data={data} api={api} toast={toast} tick={payTick} />;
       case 'reviews': return <Reviews data={data} />;
       case 'users': return <Users data={data} mutate={mutate} />;
       case 'support': return <Support data={data} mutate={mutate} />;
@@ -815,7 +837,7 @@ function Console({ user, setUser }) {
       default: return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, data, ready, connected, user]);
+  }, [section, data, ready, connected, user, payTick]);
 
   const isImage = String(doc?.document?.mimeType || doc?.document?.data || '').match(/^(image\/|data:image\/)/);
 
@@ -833,6 +855,7 @@ function Console({ user, setUser }) {
                   <Icon name={icon} />{label}
                   {id === 'requests' && pendingCount > 0 && <span className="nav-count">{pendingCount}</span>}
                   {id === 'support' && openTickets > 0 && <span className="nav-count">{openTickets}</span>}
+                  {id === 'paychecks' && paymentChecks > 0 && <span className="nav-count">{paymentChecks}</span>}
                 </button>
               ))}
             </div>

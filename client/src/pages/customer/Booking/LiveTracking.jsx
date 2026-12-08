@@ -8,6 +8,7 @@ import { usePageChrome } from '../../../hooks/usePageChrome';
 import { useFeedback } from '../../../hooks/useFeedback';
 import TrackingMap from '../../../components/common/TrackingMap';
 import InvoiceModal from '../../../components/common/InvoiceModal';
+import RaastPaymentPanel from '../../../components/common/RaastPaymentPanel';
 import { Alert, Avatar, EmptyState, LifecycleRail, Skeleton, StatusBadge } from '../../../components/ui';
 import { formatCurrency } from '../../../utils/helpers';
 import { fulfillmentOf, statusLabel } from '../../../constants/fulfillment';
@@ -109,6 +110,8 @@ function LiveTracking() {
   const staffPoint = showStaff && Number.isFinite(Number(tracking.lat)) ? { lat: tracking.lat, lng: tracking.lng } : null;
 
   return (
+    <div className="grid gap-6">
+    {status !== 'Cancelled' && <RaastPaymentPanel bookingId={bookingId} />}
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
       {!way.tracking ? (
         <section className="card card-pad grid content-start gap-6">
@@ -196,7 +199,7 @@ function LiveTracking() {
           <dl className="divide-y divide-line text-[13.5px]">
             <div className="flex justify-between gap-4 px-5 py-3"><dt className="text-muted">{way.addressLabel}</dt><dd className="text-right font-medium">{mode === 'remote' ? 'Online' : tracking.location}</dd></div>
             {tracking.scheduledAt && <div className="flex justify-between gap-4 px-5 py-3"><dt className="text-muted">Scheduled</dt><dd className="text-right font-medium">{new Date(tracking.scheduledAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>}
-            <div className="flex justify-between gap-4 px-5 py-3"><dt className="text-muted">Payment</dt><dd className="font-medium capitalize">{tracking.paymentMethod || 'cash'} · {tracking.paymentStatus || 'unpaid'}</dd></div>
+            <div className="flex justify-between gap-4 px-5 py-3"><dt className="text-muted">Payment</dt><dd className="font-medium capitalize">{tracking.paymentMethod === 'raast' ? 'Raast' : tracking.paymentMethod || 'cash'} · {tracking.paymentStatus || 'unpaid'}</dd></div>
             <div className="flex justify-between gap-4 px-5 py-3"><dt className="text-muted">Total</dt><dd className="text-[15px] font-bold tabular-nums">{formatCurrency(tracking.pricing?.finalTotal)}</dd></div>
           </dl>
         </section>
@@ -210,6 +213,7 @@ function LiveTracking() {
         </div>
       </aside>
       <InvoiceModal bookingId={invoiceOpen ? bookingId : null} onClose={() => setInvoiceOpen(false)} />
+    </div>
     </div>
   );
 }

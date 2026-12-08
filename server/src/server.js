@@ -40,6 +40,7 @@ async function start() {
     // separate worker (npm run worker) handles them unless QUEUE_INLINE_WORKER=true.
     registerJobProcessors();
     require('./ai/platformSwitch').startRefresher();
+    require('./payments/service').startPaymentSweeper();
     if (queues.queueMode() === 'redis' && String(process.env.QUEUE_INLINE_WORKER).toLowerCase() === 'true') queues.startWorkers();
     logger.info({ queue: queues.queueMode() }, 'job queue ready');
     if (queues.queueMode() === 'memory' || String(process.env.QUEUE_INLINE_WORKER).toLowerCase() === 'true') { require('./ai/copilot/digest').startDigestScheduler(); require('./ml').startTrainingScheduler(); }

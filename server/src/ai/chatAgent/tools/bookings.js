@@ -3,6 +3,26 @@ const Booking = require('../../../models/Booking');
 const { fulfillmentOf } = require('../../../config/fulfillment');
 
 const label = (booking) => fulfillmentOf(booking.fulfillment?.type || 'onsite').labels?.[booking.status] || booking.status;
+// Where the customer's Raast prepayment stands, in words the assistant can repeat.
+// It never includes bank details: the customer pays from the booking page.
+const PAYMENT_WORDS = {
+  PENDING_PAYMENT: 'Not paid yet. The customer pays by free Raast transfer from the booking page in the Dastak app (QR code and exact amount shown there). The business starts after the payment is confirmed.',
+  AWAITING_VERIFICATION: 'The payment is being checked by Dastak right now. Usually confirmed within a few minutes.',
+  NEEDS_MANUAL_REVIEW: 'A person from the Dastak team is checking the payment. Usually a few minutes.',
+  SERVICE_DELIVERED: 'Paid and confirmed.',
+  EXPIRED: 'Not paid in time. The customer can get a new payment code on the booking page.',
+  REJECTED: 'The payment could not be confirmed. The customer can get a new payment code on the booking page, or ask for a person.',
+};
+function payment(booking) {
+  const r = booking.raast;
+  if (!r?.state || r.state === 'EXEMPT') return undefined;
+  return {
+    state: r.state,
+    meaning: PAYMENT_WORDS[r.state] || r.state,
+    amountToSendPKR: ['PENDING_PAYMENT', 'EXPIRED'].includes(r.state) ? r.payableAmount : undefined,
+    payBefore: r.state === 'PENDING_PAYMENT' ? r.expiresAt : undefined,
+  };
+}
 const scope = (ctx) => ({ company: ctx.company._id, customer: ctx.customerId }); // always both: this customer, this business
 
 const getMyBookings = {
@@ -14,9 +34,9 @@ const getMyBookings = {
   async handler(ctx, input) {
     const filter = { ...scope(ctx), 'serviceSnapshot.name': { $ne: 'General company inquiry' } };
     if (input.status) filter.status = new RegExp(`^${input.status.replace(/[^a-z ]/gi, '')}$`, 'i');
-    const rows = await Booking.find(filter).select('reference serviceSnapshot status fulfillment scheduledAt quantity').sort({ createdAt: -1 }).limit(10).lean();
+    const rows = await Booking.find(filter).select('reference serviceSnapshot status fulfillment scheduledAt quantity raast.state raast.payableAmount raast.expiresAt').sort({ createdAt: -1 }).limit(10).lean();
     return {
-      bookings: rows.map((row) => ({ reference: row.reference, item: row.serviceSnapshot?.name, status: label(row), scheduledAt: row.scheduledAt })),
+      bookings: rows.map((row) => ({ reference: row.reference, item: row.serviceSnapshot?.name, status: label(row), scheduledAt: row.scheduledAt, payment: payment(row) })),
       note: rows.length ? undefined : 'This customer has no bookings with this business.',
     };
   },
@@ -46,6 +66,7 @@ const getBookingStatus = {
       fulfillment: fulfillmentOf(booking.fulfillment?.type || 'onsite').label,
       scheduledAt: booking.scheduledAt,
       staffFirstName: booking.technician?.name ? booking.technician.name.split(' ')[0] : undefined,
+      payment: payment(booking),
       etaMinutes: booking.tracking?.etaMinutes && ['En Route'].includes(booking.status) ? booking.tracking.etaMinutes : undefined,
       timeline: (booking.statusHistory || []).slice(-5).map((entry) => ({ status: fulfillmentOf(booking.fulfillment?.type || 'onsite').labels?.[entry.status] || entry.status, at: entry.at })),
     };

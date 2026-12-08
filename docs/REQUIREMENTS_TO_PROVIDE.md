@@ -75,6 +75,30 @@ Without this key, invites still work: the Team page shows the link for you to sh
 
 **Cost warning:** Meta changed its pricing on 1 October 2026. Replies inside the 24-hour window may now be billed per message beyond a free monthly allowance. Check Meta's rate card for Pakistan before a real launch.
 
+## D2. Free Raast booking payments (added 2026-12-08)
+
+Customers pay for each booking up front by Raast transfer to one Dastak account. The code is done; the placeholders below must be replaced with your real details in `server/.env` before any real customer pays.
+
+### 6a. Your Raast QR and account details
+1. In your bank app (or JazzCash/Easypaisa merchant app), open **Raast > My QR** and save the QR image.
+2. Decode it to text at any QR reader (for example https://zxing.org/w/decode.jspx). The text starts with `000201`.
+3. In `server/.env`:
+   - `STATIC_RAAST_QR_PAYLOAD=000201...` (the whole decoded text). Until this is set, customers see a test QR and are told to use the details instead.
+   - `MERCHANT_RAAST_ID=03xxxxxxxxx` (the mobile number or Raast ID linked to the account)
+   - `MERCHANT_IBAN=PKxx....`
+   - `MERCHANT_ACCOUNT_TITLE=` (exactly as the bank shows it)
+
+### 6b. Forward bank alerts to Dastak (this is what confirms payments)
+1. On the Android phone that gets the bank / wallet SMS, install a free SMS forwarder app (for example "SMS Forwarder" by bogkonstantin, which can send a webhook).
+2. Add a rule for the bank's and wallet's sender numbers that sends a POST to `https://<your API address>/api/webhooks/payment-transcript` with the header `X-Webhook-Secret: <PAYMENT_WEBHOOK_SECRET from server/.env>` and the JSON body `{"source":"ANDROID_SMS_FORWARDER","sender":"%from%","rawTranscript":"%text%"}`.
+3. On your PC the API is not public; use the same Cloudflare Tunnel as for WhatsApp (item 6, step 7).
+4. A new random `PAYMENT_WEBHOOK_SECRET` is already in `server/.env`. Generate a fresh one for the live server.
+
+### 6c. Decisions
+- **Paying businesses.** Money arrives in the Dastak account; paying each business its share (and any commission) is not built yet. Tell Claude how and when you want to pay businesses out.
+- **Review time.** When a Super Admin is online they get `HUMAN_REVIEW_TIMEOUT_SECONDS` (120) to decide before the AI verifier steps in. `PAYMENT_WINDOW_MINUTES` (30) is how long a customer has to pay.
+- **Test account.** `npm --prefix server run seed:exempt` creates the one payment-free account from the `EXEMPT_ACCOUNT_*` lines in `server/.env` (password in `EXEMPT_ACCOUNT_PASSWORD`). Only that account is ever exempt.
+
 ## E. Business decisions only you can make
 
 7. **Plan prices.** The placeholders are Free PKR 0, Pro PKR 2,999 and Business PKR 9,999. Each plan also sets AI replies, knowledge items and team seats. Send Claude your numbers; they go in `server/src/config/plans.js` or `PLAN_OVERRIDES`.

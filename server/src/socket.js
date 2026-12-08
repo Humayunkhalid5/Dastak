@@ -86,7 +86,12 @@ function initSocket(httpServer) {
       socket.join(`customer:${socket.user._id}`);
       socket.join('marketplace');
     }
-    if (socket.user.role === 'super-admin') socket.join('super-admins');
+    if (socket.user.role === 'super-admin') {
+      socket.join('super-admins');
+      // Payment checks go to a person first while a Super Admin has the console open.
+      adminSockets.add(socket.id);
+      socket.on('disconnect', () => adminSockets.delete(socket.id));
+    }
     socket.on('join-booking', async (bookingId) => {
       const booking = await canAccessBooking(socket.user, bookingId);
       if (!booking) return socket.emit('booking:error', { message: 'Booking not found' });
@@ -102,6 +107,52 @@ function initSocket(httpServer) {
   });
 
   return io;
+}
+
+/** Super Admin console tabs open right now (this server process). */
+const adminSockets = new Set();
+function adminOnlineCount() { return adminSockets.size; }
+
+/**
+ * Live payment events. The business and the Super Admin get every detail
+ * (amount, TID, channel, verifier, the bank alert); the customer gets the
+ * state and amounts only.
+ */
+function broadcastPayment(booking, type, details = {}) {
+  if (!io || !booking) return;
+  const companyId = booking.company?._id || booking.company;
+  const customerId = booking.customer?._id || booking.customer;
+  const raast = booking.raast || {};
+  const base = {
+    type,
+    bookingId: String(booking._id),
+    reference: booking.reference,
+    state: raast.state || null,
+    paymentStatus: booking.paymentStatus,
+    payableAmount: raast.payableAmount ?? null,
+    expiresAt: raast.expiresAt || null,
+    at: new Date().toISOString(),
+  };
+  const full = {
+    ...base,
+    customerName: booking.customerName,
+    serviceName: booking.serviceSnapshot?.name,
+    baseAmount: raast.baseAmount ?? null,
+    receivedAmount: raast.receivedAmount ?? null,
+    tid: raast.tid || raast.proof?.tid || null,
+    channel: raast.channel || null,
+    senderInfo: raast.senderInfo || null,
+    verifiedByType: raast.verifiedByType || null,
+    aiConfidence: raast.aiConfidence ?? null,
+    aiReasoning: raast.aiReasoning || null,
+    reviewReason: raast.reviewReason || null,
+    rejectedReason: raast.rejectedReason || null,
+    ...details,
+  };
+  if (companyId) io.to(`company:${companyId}`).emit('payment:event', full);
+  io.to('super-admins').emit('payment:event', full);
+  io.to('super-admins').emit('platform:updated', { type: 'payment', bookingId: base.bookingId });
+  if (customerId) io.to(`customer:${customerId}`).emit('payment:event', base);
 }
 
 function broadcastTracking(booking) {
@@ -131,4 +182,4 @@ function broadcastMarketplace(type = 'marketplace', companyId = null) {
   io.to('super-admins').emit('platform:updated', { type, companyId: companyId ? String(companyId) : null });
 }
 
-module.exports = { initSocket, broadcastTracking, broadcastBooking, broadcastPlatform, broadcastMarketplace };
+module.exports = { initSocket, broadcastTracking, broadcastBooking, broadcastPlatform, broadcastMarketplace, broadcastPayment, adminOnlineCount };

@@ -24,6 +24,15 @@ router.get('/support', asyncHandler(controller.listSupport));
 router.patch('/support/:id/status', asyncHandler(controller.setSupportStatus));
 router.put('/settings', asyncHandler(controller.updateAdminProfile));
 
+// Raast payment checks and the permanent payment ledger.
+const raast = require('../controllers/raastPaymentController');
+router.get('/payment-checks', asyncHandler(raast.adminQueue));
+router.post('/payment-checks/:bookingId/approve', asyncHandler(raast.adminApprove));
+router.post('/payment-checks/:bookingId/reject', asyncHandler(raast.adminReject));
+router.post('/payment-transcripts/:id/attach', asyncHandler(raast.adminAttachTranscript));
+router.get('/payment-ledger', asyncHandler(raast.adminLedger));
+router.get('/payment-ledger/:id', asyncHandler(raast.adminLedgerEntry));
+
 // AI console (Phase 5.5)
 const ai = require('../controllers/adminAiController');
 router.get('/ai/overview', asyncHandler(ai.overview));

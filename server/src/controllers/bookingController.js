@@ -147,6 +147,15 @@ exports.createBooking = async (req, res) => {
     { $set: { name: customerName, phone: req.body.customerPhone || req.user.phone || '' }, $setOnInsert: { customerId: `CUST-${crypto.randomInt(100000, 999999)}` } },
     { upsert: Boolean(customerEmail), new: true, setDefaultsOnInsert: true }
   );
+  // Free Raast prepayment: customers pay before the business starts; the owner's test account is exempt.
+  const payments = require('../payments/service');
+  if (payments.needsPrepayment(req.user, booking.pricing.finalTotal)) await payments.openPayment(booking);
+  else if (req.user.role === 'customer' && req.user.paymentExempt) {
+    booking.raast = { state: 'EXEMPT', baseAmount: booking.pricing.finalTotal };
+    await booking.save();
+  }
+  const awaitingPayment = booking.raast?.state === 'PENDING_PAYMENT';
+
   const populatedBooking = await booking.populate(['company', 'service']);
   const io = req.app.get('io');
 
@@ -154,7 +163,7 @@ exports.createBooking = async (req, res) => {
   await createNotification({
     recipientCompany: company._id,
     title: fulfillment === 'delivery' || fulfillment === 'pickup' ? 'New order' : 'New request',
-    message: `${booking.reference} from ${customerName}: ${quantity > 1 ? `${quantity} × ` : ''}${service.name} (${fulfillmentOf(fulfillment).label.toLowerCase()}).`,
+    message: `${booking.reference} from ${customerName}: ${quantity > 1 ? `${quantity} × ` : ''}${service.name} (${fulfillmentOf(fulfillment).label.toLowerCase()}).${awaitingPayment ? ' Waiting for the customer to pay; you can start once it is confirmed.' : ''}`,
     type: 'booking',
     referenceId: booking.reference,
     link: '/company/bookings',
@@ -162,7 +171,8 @@ exports.createBooking = async (req, res) => {
   });
 
   broadcastBooking(populatedBooking, 'booking:created');
-  return res.status(201).json({ booking: populatedBooking });
+  const payment = booking.raast?.state ? await payments.paymentView(booking) : { required: false };
+  return res.status(201).json({ booking: populatedBooking, payment });
 };
 
 exports.getMyBookings = async (req, res) => {
@@ -209,6 +219,8 @@ exports.updateBooking = async (req, res) => {
       booking.status = 'Cancelled';
       booking.cancellationReason = String(req.body.reason).slice(0, 500);
     } else if (requestedStatus) {
+      const unpaid = require('../payments/service').paymentBlocks(booking);
+      if (unpaid) return res.status(409).json({ message: unpaid });
       const type = fulfillmentTypeOf(booking);
       const expected = nextStatusFor(type, booking.status);
       if (expected !== requestedStatus) return res.status(409).json({ message: `The next valid status is ${expected || 'none'}` });
@@ -223,6 +235,8 @@ exports.updateBooking = async (req, res) => {
     }
   }
 
+  // A cancelled booking's open payment code is closed so a late transfer is not matched to it.
+  if (booking.status === 'Cancelled' && booking.raast?.state === 'PENDING_PAYMENT') booking.raast.state = 'EXPIRED';
   if (requestedStatus) booking.statusHistory.push({ status: booking.status, at: new Date(), byRole: req.user.role, note: req.body.note || '' });
   if (['Completed', 'Cancelled'].includes(booking.status) && booking.technician) {
     await Technician.updateOne({ _id: booking.technician, company: booking.company }, { status: 'Available', $inc: { completedJobsCount: booking.status === 'Completed' ? 1 : 0 } });

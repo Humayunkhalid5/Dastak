@@ -90,6 +90,9 @@ async function cleanup() {
       ChatMessage.deleteMany({ company: created.companyId }),
       Review.deleteMany({ company: created.companyId }),
       Payment.deleteMany({ company: created.companyId }),
+      // The ledger refuses deletes through the app; QA rows are removed with the raw driver.
+      mongoose.connection.collection('paymentledgers').deleteMany({ company: new mongoose.Types.ObjectId(created.companyId) }),
+      mongoose.connection.collection('paymenttranscripts').deleteMany({ rawTranscript: { $regex: 'received from QA Customer via Raast' } }),
       Booking.deleteMany({ company: created.companyId }),
       Customer.deleteMany({ company: created.companyId }),
       Inventory.deleteMany({ company: created.companyId }),
@@ -290,6 +293,34 @@ async function run() {
     assert(bookingCreatedPayload.bookingId === created.bookingId, 'new booking notifies company without refresh');
     const bookingReplay = await request('/bookings', { method: 'POST', token: customerToken, body: bookingBody });
     assert(bookingReplay.data.idempotentReplay === true && bookingReplay.data.booking._id === created.bookingId, 'booking idempotency prevents duplicates');
+
+    // Free Raast prepayment: the customer gets a QR with a unique amount, the job
+    // stays locked until the money is verified, and the business and Super Admin
+    // see every step live.
+    const openPayment = bookingCreate.data.payment;
+    assert(openPayment?.state === 'PENDING_PAYMENT' && openPayment.payableAmount > openPayment.baseAmount && /^data:image\/png/.test(openPayment.qrImageBase64 || ''), 'customer booking opens a Raast QR with a unique amount');
+    const unpaidAssign = await request(`/bookings/${created.bookingId}/assign`, { method: 'POST', token: companyToken, body: { technicianId: created.technicianId, etaMinutes: 25 }, expected: [409] });
+    assert(/not paid/i.test(unpaidAssign.data.message), 'business cannot start an unpaid job');
+    const companyAlertEvent = nextSocketEvent(companySocket, 'payment:event', (payload) => payload?.bookingId === created.bookingId && payload?.type === 'payment:alert-matched');
+    const adminReviewEvent = nextSocketEvent(superAdminSocket, 'payment:event', (payload) => payload?.bookingId === created.bookingId && payload?.type === 'payment:needs-review');
+    const tid = `QA${Date.now()}`;
+    const webhook = await fetch(`${baseUrl}/webhooks/payment-transcript`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': String(process.env.PAYMENT_WEBHOOK_SECRET || '') },
+      body: JSON.stringify({ source: 'QA_SMS_FORWARDER', sender: '8558', rawTranscript: `Rs. ${openPayment.payableAmount.toFixed(2)} received from QA Customer via Raast. TID: ${tid}.` }),
+    }).then((response) => response.json().then((data) => ({ status: response.status, data })));
+    assert(webhook.status === 200 && webhook.data.matched && webhook.data.state === 'AWAITING_VERIFICATION', 'bank alert matches the booking and waits for the online Super Admin', JSON.stringify(webhook.data));
+    const companyAlert = await companyAlertEvent;
+    assert(companyAlert.receivedAmount === openPayment.payableAmount && companyAlert.tid === tid, 'business sees the bank alert live with amount and TID');
+    await adminReviewEvent;
+    pass('Super Admin is asked to verify the payment live');
+    const companyApprovedEvent = nextSocketEvent(companySocket, 'payment:event', (payload) => payload?.bookingId === created.bookingId && payload?.type === 'payment:approved');
+    const paymentApproval = await request(`/admin/payment-checks/${created.bookingId}/approve`, { method: 'POST', token: superAdminToken, body: { note: 'QA check' } });
+    assert(paymentApproval.data.entry?.tid === tid && /^HUMAN_ADMIN/.test(paymentApproval.data.entry.verifiedBy), 'Super Admin approval writes the permanent ledger row');
+    const companyApproved = await companyApprovedEvent;
+    assert(companyApproved.verifiedByType === 'HUMAN_ADMIN', 'business sees the approval live');
+    const ledger = await request(`/admin/payment-ledger?q=${encodeURIComponent(tid)}`, { token: superAdminToken });
+    assert(ledger.data.total === 1, 'payment appears in Payment & Fulfillment Logs');
 
     const companyBookings = await request('/bookings', { token: companyToken });
     assert(companyBookings.data.bookings.some((booking) => booking._id === created.bookingId), 'client booking reaches company');

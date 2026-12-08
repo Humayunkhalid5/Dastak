@@ -137,7 +137,19 @@ export default function CompanyLayout({ children }) {
   if (pathname !== drawerPath) { setDrawerPath(pathname); setDrawer(false); }
   // A new booking is announced wherever the team is in the workspace.
   useLiveEvent('booking:created', (payload) => {
-    if (payload?.reference && !String(payload.reference).startsWith('DST-CHAT')) toast.info(`${payload.reference} is waiting for staff assignment.`, { title: 'New booking received' });
+    if (payload?.reference && !String(payload.reference).startsWith('DST-CHAT')) toast.info(`${payload.reference} is in your bookings.`, { title: 'New booking received' });
+  });
+  // Every step of a customer's Raast payment, live, with the details.
+  useLiveEvent('payment:event', (event) => {
+    if (!event?.reference) return;
+    const amount = (value) => `Rs. ${Number(value || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const who = event.customerName ? `${event.customerName} · ` : '';
+    if (event.type === 'payment:opened') toast.info(`${who}${event.reference}: waiting for ${amount(event.payableAmount)} by Raast. You can start once it is paid.`, { title: 'Awaiting payment' });
+    else if (event.type === 'payment:alert-matched') toast.info(`${who}${event.reference}: bank alert for ${amount(event.receivedAmount)}${event.tid ? ` (TID ${event.tid})` : ''}${event.channel ? ` via ${event.channel}` : ''}. Being checked.`, { title: 'Payment received', duration: 7000 });
+    else if (event.type === 'payment:proof-submitted') toast.info(`${who}${event.reference}: the customer says they paid${event.tid ? ` (TID ${event.tid})` : ''}. Being checked.`, { title: 'Payment proof sent' });
+    else if (event.type === 'payment:approved') toast.success(`${who}${event.reference}: ${amount(event.receivedAmount || event.payableAmount)} confirmed${event.verifiedByType === 'AI_AGENT' ? ' automatically' : ' by the Dastak team'}. You can start the job now.`, { title: 'Paid', duration: 8000 });
+    else if (event.type === 'payment:rejected') toast.error(`${who}${event.reference}: ${event.rejectedReason || 'payment not confirmed'}. Do not start this job.`, { title: 'Payment rejected', duration: 8000 });
+    else if (event.type === 'payment:expired') toast.info(`${who}${event.reference}: the customer did not pay in time.`, { title: 'Payment time ran out' });
   });
   useEffect(() => {
     const onKey = (event) => {
