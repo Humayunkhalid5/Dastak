@@ -154,6 +154,7 @@ function CompanyPortal() {
               <Route path="/company/team" element={<Company.Team />} />
               <Route path="/company/reviews" element={<Company.Reviews />} />
               <Route path="/company/analytics" element={<Company.Analytics />} />
+              <Route path="/company/payouts" element={<Company.Payouts />} />
               <Route path="/company/details" element={<Company.Profile />} />
               <Route path="/company/settings" element={<Company.Settings />} />
               <Route path="/company/*" element={<Navigate to="/company/dashboard" replace />} />

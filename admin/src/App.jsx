@@ -5,6 +5,7 @@ import AiConsole from './AiConsole.jsx';
 import Billing from './Billing.jsx';
 import Trust from './Trust.jsx';
 import { PaymentChecks, PaymentLogs } from './RaastPayments.jsx';
+import Payouts from './Payouts.jsx';
 import { passwordProblem, PASSWORD_MIN } from './credentials.js';
 import { applyLanguage, savedLanguage } from './i18n/index.js';
 import { DataTable, Empty, Icon, Logo, LogoMark, Modal, Skeleton, Status, ToastProvider, useToast } from './ui.jsx';
@@ -22,6 +23,7 @@ const SECTIONS = [
     ['bookings', 'work', 'Jobs'],
     ['paychecks', 'fact_check', 'Payment checks'],
     ['paylogs', 'account_balance', 'Payment logs'],
+    ['payouts', 'send_money', 'Business payouts'],
     ['payments', 'payments', 'Finance'],
     ['billing', 'receipt_long', 'Plan billing'],
     ['reviews', 'star', 'Ratings & reviews'],
@@ -47,6 +49,7 @@ const DESCRIPTIONS = {
   bookings: 'All jobs across the platform',
   paychecks: 'Raast payments waiting for a person, and bank alerts that matched no booking',
   paylogs: 'Payment & Fulfillment Logs: every verified booking payment, permanent',
+  payouts: 'What each business is owed, commission, and every payout sent',
   payments: 'Recorded revenue and the payment ledger',
   billing: 'Monthly plan invoices for businesses and their payments',
   reviews: 'Published customer feedback',
@@ -58,7 +61,7 @@ const DESCRIPTIONS = {
   ai: 'Assistant usage, plans, safety review and the platform AI switch',
 };
 const IDS = new Set(FLAT.map(([id]) => id));
-const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
+const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', payouts: '/payouts', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
 const TOKEN_KEY = 'dastak-admin-token';
 const store = (method, key, value) => { try { return method === 'get' ? localStorage.getItem(key) : method === 'set' ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return null; } };
 
@@ -825,6 +828,7 @@ function Console({ user, setUser }) {
       case 'bookings': return <Bookings data={data} />;
       case 'payments': return <Payments data={data} />;
       case 'paychecks': return <PaymentChecks data={data} api={api} toast={toast} reload={() => load('paychecks', true)} />;
+      case 'payouts': return <Payouts data={data} api={api} toast={toast} reload={() => load('payouts', true)} />;
       case 'paylogs': return <PaymentLogs data={data} api={api} toast={toast} tick={payTick} />;
       case 'reviews': return <Reviews data={data} />;
       case 'users': return <Users data={data} mutate={mutate} />;

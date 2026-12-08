@@ -59,6 +59,7 @@ export const Company = {
   Reviews: page(() => import('./pages/company/Reviews/CompanyReviews')),
   Customers: page(() => import('./pages/company/Customers/CompanyCustomers')),
   Analytics: page(() => import('./pages/company/Analytics/CompanyAnalytics')),
+  Payouts: page(() => import('./pages/company/Payouts/CompanyPayouts')),
   Chat: page(() => import('./pages/company/Chat/CompanyChat')),
   Settings: page(() => import('./pages/company/Settings/CompanySettings')),
   Assistant: page(() => import('./pages/company/Assistant/CompanyAssistant')),

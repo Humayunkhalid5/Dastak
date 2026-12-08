@@ -36,6 +36,7 @@ function navigation(workspace, modules) {
     ]],
     ['Insights', [
       modules.analytics && ['monitoring', 'Analytics', ROUTES.companyAnalytics, [DASHBOARD_KEY]],
+      ['account_balance_wallet', 'Payouts', ROUTES.companyPayouts, ['/company/payouts']],
     ]],
     ['Workspace', [
       ['badge', 'Team', ROUTES.companyTeam, ['/team']],
@@ -138,6 +139,11 @@ export default function CompanyLayout({ children }) {
   // A new booking is announced wherever the team is in the workspace.
   useLiveEvent('booking:created', (payload) => {
     if (payload?.reference && !String(payload.reference).startsWith('DST-CHAT')) toast.info(`${payload.reference} is in your bookings.`, { title: 'New booking received' });
+  });
+  useLiveEvent('payout:event', (event) => {
+    const amount = `PKR ${Math.abs(Number(event?.entry?.amount || 0)).toLocaleString('en-PK', { minimumFractionDigits: 2 })}`;
+    if (event?.type === 'payout:recorded') toast.success(`Dastak sent you ${amount}${event.entry?.reference ? ` (ref ${event.entry.reference})` : ''}.`, { title: 'Payout sent', duration: 8000 });
+    else if (event?.type === 'payout:reversed') toast.info(`A payout of ${amount} was reversed.`, { title: 'Payout reversed' });
   });
   // Every step of a customer's Raast payment, live, with the details.
   useLiveEvent('payment:event', (event) => {
