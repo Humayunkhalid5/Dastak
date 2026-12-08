@@ -186,7 +186,7 @@ function Login({ onLogin }) {
     <main className="login">
       <aside className="login-brand" aria-hidden="true">
         <div className="login-brand__top">
-          <span className="login-brand__mark"><LogoMark size={30} /></span>
+          <span className="login-brand__mark"><LogoMark size={44} /></span>
           <span className="login-brand__name">Dastak <small>Admin</small></span>
         </div>
         <div className="login-brand__body">

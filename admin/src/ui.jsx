@@ -1,9 +1,10 @@
+import markUrl from '../../client/src/assets/dastak-mark.svg';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import DastakMark from './DastakMark.jsx';
 
+// The Dastak mark is shared with the client app so both always match.
 export function LogoMark({ size = 28, animated = false }) {
-  return <DastakMark size={Math.round(size * 1.15)} animated={animated} />;
+  return <img src={markUrl} width={size} height={size} alt="" aria-hidden="true" draggable="false" className={`dastak-mark ${animated ? 'logo-anim' : ''}`.trim()} style={{ width: size, height: size }} />;
 }
 
 export function Logo() {

@@ -150,13 +150,13 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 
 /* ---------- logo / loader ---------- */
 .logo { display: inline-flex; align-items: center; gap: 10px; }
-.logo-word { font-size: 18px; font-weight: 700; letter-spacing: -0.04em; color: rgb(var(--ink)); }
+.logo-word { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: #0F3D30; }
+[data-theme='dark'] .logo-word { color: #E3F2EA; }
+.dastak-mark { display: block; flex-shrink: 0; user-select: none; }
 .logo-tag { padding: 2px 7px; border-radius: 6px; background: rgb(var(--brand-soft)); color: rgb(var(--brand-fg)); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
-/* Dastak mark: gentle float while loading. */
-.dastak-mark { display: block; flex-shrink: 0; overflow: visible; }
-.dastak-mark--anim { animation: mark-float 1.8s ease-in-out infinite; }
-@keyframes mark-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .dastak-mark--anim { animation: none; } }
+.logo-anim { transform-origin: 50% 40%; animation: mark-knock 1.6s cubic-bezier(.22,1,.36,1) infinite; }
+@keyframes mark-knock { 0%, 60%, 100% { transform: none; } 12% { transform: rotate(-6deg) scale(1.03); } 24% { transform: rotate(4deg); } 36% { transform: rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .logo-anim { animation: none; } }
 .boot { position: fixed; inset: 0; display: grid; place-items: center; }
 .boot-stack { display: grid; justify-items: center; gap: 16px; color: rgb(var(--subtle)); font-size: 12.5px; }
 .loader-bar { width: 132px; height: 3px; overflow: hidden; border-radius: 999px; background: rgb(var(--line)); }
@@ -205,8 +205,8 @@ td.wrap { max-width: 360px; white-space: normal; color: rgb(var(--muted)); }
 }
 .login-brand > * { position: relative; }
 .login-brand__top { display: flex; align-items: center; gap: 12px; }
-.login-brand__mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #FFFFFF; }
-.login-brand__name { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.login-brand__mark { display: grid; place-items: center; width: 44px; height: 44px; }
+.login-brand__name { font-size: 18px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; }
 .login-brand__name small { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #1F365D; background: #A0E0EF; vertical-align: 2px; }
 .login-brand__body h2 { font-size: 32px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; max-width: 19ch; color: #FFFFFF; }
 .login-brand__body > p { margin-top: 12px; max-width: 40ch; color: rgb(160 224 239 / 0.9); font-size: 15px; }

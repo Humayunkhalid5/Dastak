@@ -1,8 +1,22 @@
-import DastakMark from './DastakMark';
+import markUrl from '../../assets/dastak-mark.svg';
 
-// The 3D Dastak mark. Kept as LogoMark so every existing caller picks it up.
+// Dastak mark: the green app tile with the "D", signal waves and the gold
+// door knocker. It is one fixed-colour vector (src/assets/dastak-mark.svg),
+// so it looks the same in light and dark mode.
 export function LogoMark({ size = 32, animated = false, className = '' }) {
-  return <DastakMark size={Math.round(size * 1.15)} animated={animated} className={className} />;
+  return (
+    <img
+      src={markUrl}
+      width={size}
+      height={size}
+      alt=""
+      aria-hidden="true"
+      draggable="false"
+      decoding="async"
+      className={`dastak-mark ${animated ? 'logo-mark-anim' : ''} ${className}`.trim()}
+      style={{ width: size, height: size }}
+    />
+  );
 }
 
 export default function Logo({ size = 28, showWord = true, className = '', subtitle }) {
@@ -11,7 +25,7 @@ export default function Logo({ size = 28, showWord = true, className = '', subti
       <LogoMark size={size} />
       {showWord && (
         <span className="grid leading-none">
-          <span className="text-[19px] font-bold tracking-[-0.04em] text-ink">
+          <span className="dastak-wordmark text-[18px] font-extrabold uppercase tracking-[0.02em]">
             Dastak
           </span>
           {subtitle && <span className="mt-1 text-[11px] font-medium text-subtle">{subtitle}</span>}

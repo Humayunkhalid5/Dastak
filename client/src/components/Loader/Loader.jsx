@@ -6,7 +6,7 @@ function Loader({ label = 'Loading your workspace' }) {
     <main className="brand-loader" role="status" aria-live="polite" aria-label={label}>
       <div className="brand-loader__stack animate-fade-in">
         <LogoMark size={52} animated />
-        <span className="text-[15px] font-bold tracking-[-0.03em] text-ink">Dastak</span>
+        <span className="dastak-wordmark text-[15px] font-extrabold uppercase tracking-[0.04em]">Dastak</span>
         <span className="loader-bar" />
         <span className="text-xs font-medium text-subtle">{label}</span>
       </div>

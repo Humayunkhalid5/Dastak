@@ -244,11 +244,20 @@
   background: rgb(var(--canvas));
 }
 .brand-loader__stack { display: grid; justify-items: center; gap: 18px; }
-/* Dastak mark: gentle float while loading. */
-.dastak-mark { display: block; flex-shrink: 0; overflow: visible; }
-.dastak-mark--anim { animation: mark-float 1.8s ease-in-out infinite; }
-@keyframes mark-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .dastak-mark--anim { animation: none; } }
+/* Dastak mark (fixed-colour vector) + wordmark. The mark never recolours; the
+   wordmark is the logo's dark green in light mode and a pale mint in dark mode. */
+.dastak-mark { display: block; flex-shrink: 0; user-select: none; }
+.dastak-wordmark { color: #0F3D30; }
+:root[data-theme='dark'] .dastak-wordmark { color: #E3F2EA; }
+:root[data-theme='dark'] .dastak-mark { filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.25)); }
+.logo-mark-anim { transform-origin: 50% 40%; animation: mark-knock 1.6s cubic-bezier(.22,1,.36,1) infinite; }
+@keyframes mark-knock {
+  0%, 60%, 100% { transform: none; }
+  12% { transform: rotate(-6deg) scale(1.03); }
+  24% { transform: rotate(4deg); }
+  36% { transform: rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) { .logo-mark-anim { animation: none; } }
 .loader-bar { width: 132px; height: 3px; overflow: hidden; border-radius: 999px; background: rgb(var(--line)); }
 .loader-bar::after { content: ''; display: block; width: 40%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgb(var(--brand)), rgb(var(--accent))); animation: loader-slide 1.1s cubic-bezier(.65,0,.35,1) infinite; }
 @keyframes loader-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
