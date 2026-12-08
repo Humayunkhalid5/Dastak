@@ -22,3 +22,6 @@ server/.cache/
 
 # Analytics exports (Phase 6) stay on the machine that made them
 server/exports/
+
+# Local screenshots
+_shots/

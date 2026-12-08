@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import api from '../../../services/api';
 import { useLiveQuery } from '../../../hooks/useLiveQuery';
 import { usePageChrome } from '../../../hooks/usePageChrome';
@@ -21,10 +21,10 @@ function Stat({ icon, label, value, hint, tone = 'brand' }) {
 
 function AccountForm({ account, onSaved }) {
   const { toast } = useFeedback();
-  const [form, setForm] = useState({ method: 'easypaisa', accountTitle: '', accountNumber: '', bankName: '' });
+  // Starts from the saved account; the parent remounts this form when it changes.
+  const [form, setForm] = useState(() => ({ method: account?.method || 'easypaisa', accountTitle: account?.accountTitle || '', accountNumber: account?.accountNumber || '', bankName: account?.bankName || '' }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { if (account?.method) setForm({ method: account.method, accountTitle: account.accountTitle || '', accountNumber: account.accountNumber || '', bankName: account.bankName || '' }); }, [account]);
   const save = async (event) => {
     event.preventDefault();
     setBusy(true); setError('');
@@ -74,7 +74,7 @@ export default function CompanyPayouts() {
       </div>
 
       {!data?.payoutAccount?.method && <Alert tone="warning">Add your payout account below so Dastak can send you your money.</Alert>}
-      <AccountForm account={data?.payoutAccount} onSaved={refresh} />
+      <AccountForm key={data?.payoutAccount?.updatedAt || 'new'} account={data?.payoutAccount} onSaved={refresh} />
 
       <section className="card overflow-hidden">
         <div className="card-header"><h2 className="card-title">Payouts from Dastak</h2></div>

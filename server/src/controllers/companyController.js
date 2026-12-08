@@ -169,6 +169,7 @@ exports.getCompanyDashboard = async (req, res) => {
     // Chat-only inquiries are conversations, not jobs, so they stay out of metrics.
     Booking.aggregate([{ $match: { company: company._id, 'serviceSnapshot.category': { $ne: 'Inquiry' } } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
+  const setup = await setupSteps(company, { staff: technicians.length, bookings: statusCounts.reduce((sum, row) => sum + row.count, 0) });
   const countOf = (...statuses) => statusCounts.filter((row) => statuses.includes(row._id)).reduce((sum, row) => sum + row.count, 0);
   const activeStatuses = ['Assigned', 'En Route', 'Arrived', 'In Progress'];
   const monthLabel = new Intl.DateTimeFormat('en', { month: 'short', year: '2-digit' });
@@ -191,8 +192,33 @@ exports.getCompanyDashboard = async (req, res) => {
     technicians,
     lowStock: inventory.filter((item) => item.quantity <= item.reorderLevel).slice(0, 8),
     revenue: revenueByMonth,
+    setup,
   });
 };
+
+/**
+ * The getting-started checklist a new pilot business sees on its dashboard until
+ * every required step is done. Each step is worked out from real data, so it
+ * ticks itself off the moment the business finishes it.
+ */
+async function setupSteps(company, { staff, bookings }) {
+  const AiKnowledgeItem = require('../models/AiKnowledgeItem');
+  const workforce = getWorkspace(company).modules?.workforce !== false;
+  const [services, knowledge] = await Promise.all([
+    Service.countDocuments({ company: company._id, status: 'Active' }),
+    AiKnowledgeItem.countDocuments({ company: company._id }),
+  ]);
+  const steps = [
+    { key: 'profile', title: 'Complete your business profile', hint: 'A description, phone number, address and logo help customers trust you.', link: '/company/details', done: Boolean(company.description && company.description.length >= 40 && company.phone && company.location && company.logo) },
+    { key: 'services', title: 'Add your services and prices', hint: 'Customers can only book what you list.', link: '/company/services', done: services > 0 },
+    workforce && { key: 'staff', title: 'Add your staff', hint: 'Bookings are assigned to a staff member before the job starts.', link: '/company/technicians', done: staff > 0 },
+    { key: 'payout', title: 'Tell Dastak where to pay you', hint: 'Customers pay Dastak by Raast; your share is sent to this Easypaisa, JazzCash or bank account.', link: '/company/payouts', done: Boolean(company.payoutAccount?.method && company.payoutAccount?.accountNumber) },
+    { key: 'assistant', title: 'Teach the AI assistant', hint: 'Add your FAQs and policies so the assistant answers customers when your team is busy.', link: '/company/ai', done: knowledge > 0, optional: true },
+    { key: 'first-booking', title: 'Get your first booking', hint: 'Tell your customers to find you on Dastak, or book a test job from a customer account.', link: '/company/bookings', done: bookings > 0, optional: true },
+  ].filter(Boolean);
+  const required = steps.filter((step) => !step.optional);
+  return { steps, done: steps.filter((step) => step.done).length, total: steps.length, ready: required.every((step) => step.done) };
+}
 
 exports.updateCompanySettings = async (req, res) => {
   const updates = pick(req.body, ['name', 'description', 'phone', 'location', 'city', 'province', 'areas', 'businessCategory']);

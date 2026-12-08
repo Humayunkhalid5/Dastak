@@ -21,6 +21,37 @@ function Panel({ title, action, children, className = '' }) {
   );
 }
 
+// Getting-started list for a new business. It hides itself once every required
+// step is done; optional steps never keep it on screen.
+function SetupChecklist({ setup }) {
+  if (!setup?.steps?.length || setup.ready) return null;
+  const percent = Math.round((setup.done / setup.total) * 100);
+  return (
+    <section className="card overflow-hidden">
+      <div className="card-header">
+        <div>
+          <h2 className="card-title">Get your business ready for customers</h2>
+          <p className="mt-1 text-[13px] text-muted">{setup.done} of {setup.total} done. Each step ticks itself off when you finish it.</p>
+        </div>
+        <span className="text-[13px] font-semibold tabular-nums text-brand-fg">{percent}%</span>
+      </div>
+      <div className="mx-5 mb-1 h-1.5 overflow-hidden rounded-full bg-line sm:mx-6"><div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} /></div>
+      <ul className="divide-y divide-line">
+        {setup.steps.map((step) => (
+          <li key={step.key} className="flex items-start gap-3 px-5 py-3.5 sm:px-6">
+            <span className={`material-symbols-outlined mt-0.5 text-[20px] ${step.done ? 'text-success-fg' : 'text-subtle'}`}>{step.done ? 'check_circle' : 'radio_button_unchecked'}</span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-[14px] font-semibold ${step.done ? 'text-muted line-through' : ''}`}>{step.title}{step.optional && <span className="ml-2 text-[12px] font-normal text-subtle">Optional</span>}</p>
+              {!step.done && <p className="text-[12.5px] text-subtle">{step.hint}</p>}
+            </div>
+            {!step.done && <Link to={step.link} className="btn btn-secondary btn-sm shrink-0">Start</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function CompanyDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -65,6 +96,7 @@ export default function CompanyDashboard() {
 
   return (
     <div className="grid gap-5">
+      <SetupChecklist setup={data?.setup} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard icon="account_balance_wallet" label="Recorded revenue" value={formatCurrency(metrics.recordedRevenue)} tone="success" onClick={() => navigate('/company/analytics')} />
         <StatCard icon="inbox" label={`New ${requestLabel.toLowerCase()}`} value={metrics.pendingDispatch || 0} hint={metrics.pendingDispatch ? 'Waiting for staff' : 'All dispatched'} tone={metrics.pendingDispatch ? 'warning' : 'brand'} onClick={() => navigate('/company/bookings')} />

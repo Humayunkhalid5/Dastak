@@ -1,7 +1,7 @@
 // Removes the generated demo catalogue (the ~2,000 "<City> Home Solutions" style
 // businesses owned by owner.*@dastak.local) and everything attached to them, so
 // a pilot database holds only real businesses. Their seeded phone numbers come
-// in pairs, which is what filled the Trust & Safety queue with shared_phone flags.
+// in pairs, which is what filled the Trust & quality queue with shared_phone flags.
 //
 //   npm run demo:remove            dry run: counts what would go, deletes nothing
 //   npm run demo:remove -- --yes   delete it
@@ -59,7 +59,7 @@ async function main() {
     const count = await db.collection(name).countDocuments({ [field]: { $in: ids } });
     if (count) plan.push({ name, filter: { [field]: { $in: ids } }, count });
   }
-  // Trust & Safety decisions about those businesses (flags themselves are recomputed on each scan).
+  // Trust & quality decisions about those businesses (flags themselves are recomputed on each scan).
   if (existing.has('trustflags')) {
     const filter = { targetType: 'company', targetId: { $in: ids.map(String) } };
     const count = await db.collection('trustflags').countDocuments(filter);
@@ -83,7 +83,7 @@ async function main() {
       const { deletedCount } = await db.collection(row.name).deleteMany(row.filter);
       console.log(`  deleted ${deletedCount} from ${row.name}`);
     }
-    console.log('Done. The shared-phone flags disappear on the next Trust & Safety scan.');
+    console.log('Done. The shared-phone flags disappear from Trust & quality on its next scan.');
   }
   await mongoose.disconnect();
 }
