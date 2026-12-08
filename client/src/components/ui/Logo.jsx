@@ -1,8 +1,9 @@
 import markUrl from '../../assets/dastak-mark.svg';
 
-// Dastak mark: the green app tile with the "D", signal waves and the gold
-// door knocker. It is one fixed-colour vector (src/assets/dastak-mark.svg),
-// so it looks the same in light and dark mode.
+// Dastak mark: the app tile with the "D", signal waves and the door knocker,
+// drawn in the UI palette (#1F365D, #005A9C, #60C1E5, #A0E0EF) as one vector
+// (src/assets/dastak-mark.svg). It rests muted and lights up on hover
+// (see .dastak-mark in index.css).
 export function LogoMark({ size = 32, animated = false, className = '' }) {
   return (
     <img
@@ -21,7 +22,7 @@ export function LogoMark({ size = 32, animated = false, className = '' }) {
 
 export default function Logo({ size = 28, showWord = true, className = '', subtitle }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
+    <span className={`dastak-logo inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark size={size} />
       {showWord && (
         <span className="grid leading-none">

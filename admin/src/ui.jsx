@@ -1,8 +1,8 @@
-import markUrl from '../../client/src/assets/dastak-mark.svg';
+import markUrl from './assets/dastak-mark.svg';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-// The Dastak mark is shared with the client app so both always match.
+// The Dastak mark (a copy of client/src/assets/dastak-mark.svg; scripts/generate-og-image.mjs keeps them in sync).
 export function LogoMark({ size = 28, animated = false }) {
   return <img src={markUrl} width={size} height={size} alt="" aria-hidden="true" draggable="false" className={`dastak-mark ${animated ? 'logo-anim' : ''}`.trim()} style={{ width: size, height: size }} />;
 }

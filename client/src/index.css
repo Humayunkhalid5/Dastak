@@ -246,10 +246,23 @@
 .brand-loader__stack { display: grid; justify-items: center; gap: 18px; }
 /* Dastak mark (fixed-colour vector) + wordmark. The mark never recolours; the
    wordmark is the logo's dark green in light mode and a pale mint in dark mode. */
-.dastak-mark { display: block; flex-shrink: 0; user-select: none; }
-.dastak-wordmark { color: #0F3D30; }
-:root[data-theme='dark'] .dastak-wordmark { color: #E3F2EA; }
-:root[data-theme='dark'] .dastak-mark { filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.25)); }
+.dastak-mark {
+  display: block; flex-shrink: 0; user-select: none;
+  opacity: .62; filter: saturate(.45) brightness(1.15);
+  transition: opacity .3s ease, filter .3s ease, transform .3s cubic-bezier(.22,1,.36,1);
+}
+.dastak-wordmark { color: rgb(31 54 93 / .72); transition: color .3s ease; }
+:root[data-theme='dark'] .dastak-wordmark { color: rgb(160 224 239 / .72); }
+/* Hover/focus: the mark wakes up into the full palette (#005A9C / #60C1E5). */
+.dastak-logo:hover .dastak-mark, a:hover .dastak-mark, a:focus-visible .dastak-mark, button:hover .dastak-mark, .dastak-mark:hover {
+  opacity: 1; filter: saturate(1.15) drop-shadow(0 4px 10px rgb(0 90 156 / .35)); transform: translateY(-1px) rotate(-3deg);
+}
+.dastak-logo:hover .dastak-wordmark, a:hover .dastak-wordmark, a:focus-visible .dastak-wordmark { color: rgb(0 90 156); }
+:root[data-theme='dark'] .dastak-logo:hover .dastak-wordmark, :root[data-theme='dark'] a:hover .dastak-wordmark, :root[data-theme='dark'] a:focus-visible .dastak-wordmark { color: rgb(96 193 229); }
+:root[data-theme='dark'] .dastak-logo:hover .dastak-mark, :root[data-theme='dark'] a:hover .dastak-mark { filter: saturate(1.15) drop-shadow(0 4px 12px rgb(96 193 229 / .35)); }
+.dastak-mark.logo-mark-anim { opacity: 1; filter: none; }
+@media print { .dastak-mark { opacity: 1; filter: none; } .dastak-wordmark { color: #1F365D; } }
+@media (prefers-reduced-motion: reduce) { .dastak-mark { transition: opacity .3s ease, filter .3s ease; } .dastak-logo:hover .dastak-mark, a:hover .dastak-mark { transform: none; } }
 .logo-mark-anim { transform-origin: 50% 40%; animation: mark-knock 1.6s cubic-bezier(.22,1,.36,1) infinite; }
 @keyframes mark-knock {
   0%, 60%, 100% { transform: none; }

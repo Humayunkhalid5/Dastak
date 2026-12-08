@@ -1,37 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 580" role="img" aria-label="Dastak">
   <defs>
     <linearGradient id="dk-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1F9A76"/>
-      <stop offset="0.45" stop-color="#077A5A"/>
-      <stop offset="1" stop-color="#05473A"/>
+      <stop offset="0" stop-color="#0A6FB5"/>
+      <stop offset="0.45" stop-color="#005A9C"/>
+      <stop offset="1" stop-color="#1F365D"/>
     </linearGradient>
     <radialGradient id="dk-glow" cx="0.3" cy="0.2" r="0.8">
       <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/>
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="dk-d" x1="0" y1="0" x2="1" y2="0.55">
-      <stop offset="0" stop-color="#079A71"/>
-      <stop offset="0.5" stop-color="#16A47E"/>
-      <stop offset="0.8" stop-color="#6DBF9F"/>
-      <stop offset="1" stop-color="#3E9E80"/>
+      <stop offset="0" stop-color="#3FAEDC"/>
+      <stop offset="0.5" stop-color="#60C1E5"/>
+      <stop offset="0.8" stop-color="#A0E0EF"/>
+      <stop offset="1" stop-color="#6CC6E8"/>
     </linearGradient>
     <linearGradient id="dk-dside" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8ED2B6"/>
-      <stop offset="0.55" stop-color="#4FB08F"/>
-      <stop offset="1" stop-color="#1E8A6A"/>
+      <stop offset="0" stop-color="#D2F1F8"/>
+      <stop offset="0.55" stop-color="#A0E0EF"/>
+      <stop offset="1" stop-color="#4FB3DD"/>
     </linearGradient>
     <linearGradient id="dk-gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F6DC8A"/>
-      <stop offset="0.5" stop-color="#DDAA45"/>
-      <stop offset="1" stop-color="#A8771F"/>
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.5" stop-color="#A0E0EF"/>
+      <stop offset="1" stop-color="#3E9FD0"/>
     </linearGradient>
     <radialGradient id="dk-knob" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#FFF1BC"/>
-      <stop offset="0.45" stop-color="#E8B852"/>
-      <stop offset="1" stop-color="#A9781F"/>
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.45" stop-color="#BFEAF5"/>
+      <stop offset="1" stop-color="#4FB3DD"/>
     </radialGradient>
     <filter id="dk-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#012A20" flood-opacity="0.45"/>
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#0B1A33" flood-opacity="0.45"/>
     </filter>
   </defs>
   <rect width="580" height="580" rx="96" fill="url(#dk-bg)"/>
@@ -44,19 +44,21 @@
       <path d="M345 128A180 184 0 0 1 345 496H322A150 184 0 0 0 345 128Z" fill="url(#dk-dside)" opacity="0.9"/>
     </g>
     <!-- signal waves -->
-    <g fill="none" stroke="#7CC8A8" stroke-linecap="round" stroke-width="13">
+    <g fill="none" stroke="#A0E0EF" stroke-linecap="round" stroke-width="13">
       <path d="M330 292A30 30 0 0 1 330 334" opacity="0.95"/>
       <path d="M352 268A62 62 0 0 1 352 358" opacity="0.8"/>
       <path d="M376 244A94 94 0 0 1 376 382" opacity="0.65"/>
     </g>
     <!-- door knocker -->
     <g filter="url(#dk-shadow)">
+      <circle cx="240" cy="322" r="55" fill="#1F365D" opacity="0.45"/>
       <circle cx="240" cy="322" r="52" fill="url(#dk-gold)"/>
-      <circle cx="240" cy="322" r="40" fill="#B8862B" opacity="0.55"/>
+      <circle cx="240" cy="322" r="40" fill="#1F365D" opacity="0.35"/>
+      <circle cx="235" cy="420" r="72" fill="none" stroke="#1F365D" stroke-opacity="0.45" stroke-width="23"/>
       <circle cx="235" cy="420" r="72" fill="none" stroke="url(#dk-gold)" stroke-width="17"/>
-      <circle cx="235" cy="420" r="72" fill="none" stroke="#FFF0B8" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="120 360" stroke-dashoffset="-260"/>
-      <circle cx="240" cy="320" r="30" fill="url(#dk-knob)"/>
-      <circle cx="240" cy="490" r="23" fill="url(#dk-knob)"/>
+      <circle cx="235" cy="420" r="72" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="120 360" stroke-dashoffset="-260"/>
+      <circle cx="240" cy="320" r="30" fill="url(#dk-knob)" stroke="#1F365D" stroke-opacity="0.35" stroke-width="2.5"/>
+      <circle cx="240" cy="490" r="23" fill="url(#dk-knob)" stroke="#1F365D" stroke-opacity="0.35" stroke-width="2.5"/>
     </g>
   </g>
 </svg>

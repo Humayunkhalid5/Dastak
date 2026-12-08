@@ -46,15 +46,17 @@ function shoot(name, html, width, height, out) {
 
 const ogHtml = `<html><head><style>
 body{margin:0;width:1200px;height:630px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Inter,'Segoe UI',Arial,sans-serif;
-background:radial-gradient(900px 500px at 50% 35%,#E6F3EC 0%,#F6F5F0 60%,#EFEDE6 100%);}
-img{width:260px;height:260px;filter:drop-shadow(0 18px 30px rgba(5,71,58,.28))}
-h1{margin:26px 0 0;font-size:84px;font-weight:800;letter-spacing:4px;color:#0F3D30;line-height:1}
-p{margin:18px 0 0;font-size:30px;color:#3F6357;font-weight:500}
-.bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,#077A5A,#3FB28C,#DDAA45)}
+background:radial-gradient(900px 500px at 50% 35%,#E3F2FA 0%,#F3F8FC 60%,#EAF2F9 100%);}
+img{width:260px;height:260px;filter:drop-shadow(0 18px 30px rgba(31,54,93,.30))}
+h1{margin:26px 0 0;font-size:84px;font-weight:800;letter-spacing:4px;color:#1F365D;line-height:1}
+p{margin:18px 0 0;font-size:30px;color:#374C6B;font-weight:500}
+.bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,#1F365D,#005A9C,#60C1E5)}
 </style></head><body><img src="mark.svg"><h1>DASTAK</h1><p>Book local services. Track every job live.</p><div class="bar"></div></body></html>`;
 
 shoot('og', ogHtml, 1200, 630, join(root, 'client/public/og-image.png'));
 
 for (const app of ['client', 'admin']) copyFileSync(markPath, join(root, app, 'public/favicon.svg'));
+copyFileSync(markPath, join(root, 'client/public/dastak-mark.svg'));
+copyFileSync(markPath, join(root, 'admin/src/assets/dastak-mark.svg'));
 
 console.log('Brand images written.');
