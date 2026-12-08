@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import api, { saveSessionToken } from '../../../services/api';
 import AuthShell from '../../../components/public/AuthShell';
 import { Alert, Field, Spinner } from '../../../components/ui';
-import { passwordProblem, personNameProblem, PASSWORD_MIN } from '../../../utils/credentials';
+import { signupPasswordProblem, personNameProblem, SIGNUP_PASSWORD_MIN } from '../../../utils/credentials';
 
 // Accept a company team invite (Phase 5.6): set a name and password, then
 // open the company workspace.
@@ -23,7 +23,7 @@ export default function JoinTeam() {
 
   const submit = async (event) => {
     event.preventDefault();
-    const problem = personNameProblem(name, 'Your name') || passwordProblem(password, { email: invite?.email, name });
+    const problem = personNameProblem(name, 'Your name') || signupPasswordProblem(password);
     if (problem) { setError(problem); return; }
     setBusy(true); setError('');
     try {
@@ -40,7 +40,7 @@ export default function JoinTeam() {
         <form onSubmit={submit} className="mt-4 grid gap-4">
           <Field label="Email"><input className="input" value={invite.email} disabled /></Field>
           <Field label="Your name"><input className="input" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={80} autoComplete="name" /></Field>
-          <Field label="Password" hint={`At least ${PASSWORD_MIN} characters: mix letters with a number or symbol, or use a passphrase of 16+ characters. Common or leaked passwords, your name and email are not allowed.`}><input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" /></Field>
+          <Field label="Password" hint={`At least ${SIGNUP_PASSWORD_MIN} characters.`}><input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={SIGNUP_PASSWORD_MIN} maxLength={128} autoComplete="new-password" /></Field>
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy && <Spinner />}Join team</button>
         </form>
       ) : !error && <div className="mt-6"><Spinner /></div>}

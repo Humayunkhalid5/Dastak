@@ -6,7 +6,7 @@ import AuthShell from '../../../components/public/AuthShell';
 import SocialSignIn from '../../../components/public/SocialSignIn';
 import { Alert, Spinner } from '../../../components/ui';
 import { useTranslation } from 'react-i18next';
-import { passwordProblem, normalizeEmail, personNameProblem, phoneProblem, PASSWORD_MIN } from '../../../utils/credentials';
+import { signupPasswordProblem, normalizeEmail, personNameProblem, phoneProblem, SIGNUP_PASSWORD_MIN } from '../../../utils/credentials';
 
 function Register() {
   const navigate = useNavigate();
@@ -17,14 +17,14 @@ function Register() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
-  const passwordHint = form.password ? passwordProblem(form.password, { email: form.email, name: form.fullName }) : null;
+  const passwordHint = form.password ? signupPasswordProblem(form.password) : null;
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     // Same rules as the server, checked here first so the problem shows right away.
     const problem = personNameProblem(form.fullName, 'Full name') || (normalizeEmail(form.email) ? null : 'Enter a valid email address, like name@example.com')
-      || phoneProblem(form.phone, { required: true }) || passwordProblem(form.password, { email: form.email, name: form.fullName })
+      || phoneProblem(form.phone, { required: true }) || signupPasswordProblem(form.password)
       || (form.address.trim().length < 5 ? 'Enter your service address' : null);
     setLocalError(problem || '');
     if (problem) return;
@@ -68,12 +68,12 @@ function Register() {
         <label className="field">
           <span className="label">{t('register.password')}</span>
           <span className="relative">
-            <input className="input pr-11" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={128} placeholder={`At least ${PASSWORD_MIN} characters`} aria-invalid={Boolean(passwordHint)} aria-describedby="password-rules" value={form.password} onChange={update('password')} />
+            <input className="input pr-11" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={SIGNUP_PASSWORD_MIN} maxLength={128} placeholder={`At least ${SIGNUP_PASSWORD_MIN} characters`} aria-invalid={Boolean(passwordHint)} aria-describedby="password-rules" value={form.password} onChange={update('password')} />
             <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-sunken hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
               <span className="material-symbols-outlined text-[19px]">{showPassword ? 'visibility_off' : 'visibility'}</span>
             </button>
           </span>
-          <span id="password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || t('register.passwordHint', { min: PASSWORD_MIN })}</span>
+          <span id="password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || t('register.passwordHint', { min: SIGNUP_PASSWORD_MIN })}</span>
         </label>
         <label className="field">
           <span className="label">{t('register.address')}</span>

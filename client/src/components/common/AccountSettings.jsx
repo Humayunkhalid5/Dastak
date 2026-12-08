@@ -3,9 +3,9 @@ import api, { saveSessionToken } from '../../services/api';
 import { useTheme } from '../../hooks/useTheme';
 import { useFeedback } from '../../hooks/useFeedback';
 import { Alert, Modal, Spinner } from '../ui';
-import { passwordProblem, PASSWORD_MIN } from '../../utils/credentials';
+import { signupPasswordProblem, SIGNUP_PASSWORD_MIN } from '../../utils/credentials';
 
-export function PasswordModal({ open, onClose, role, email = '', name = '' }) {
+export function PasswordModal({ open, onClose, role }) {
   const { toast } = useFeedback();
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [state, setState] = useState({ submitting: false, error: '' });
@@ -19,7 +19,7 @@ export function PasswordModal({ open, onClose, role, email = '', name = '' }) {
 
   const submit = async (event) => {
     event.preventDefault();
-    const weak = passwordProblem(form.newPassword, { email, name });
+    const weak = signupPasswordProblem(form.newPassword);
     if (weak) return setState({ submitting: false, error: weak });
     if (form.newPassword === form.currentPassword) return setState({ submitting: false, error: 'Choose a password different from the current one.' });
     if (form.newPassword !== form.confirmPassword) return setState({ submitting: false, error: 'The new passwords do not match.' });
@@ -40,7 +40,7 @@ export function PasswordModal({ open, onClose, role, email = '', name = '' }) {
       footer={<><button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button><button type="submit" form="password-form" className="btn btn-primary" disabled={state.submitting}>{state.submitting ? <><Spinner /> Saving</> : 'Update password'}</button></>}>
       <form id="password-form" onSubmit={submit} className="grid gap-4">
         <label className="field"><span className="label">Current password</span><input className="input" type="password" autoComplete="current-password" required value={form.currentPassword} onChange={update('currentPassword')} /></label>
-        <label className="field"><span className="label">New password</span><input className="input" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={128} value={form.newPassword} onChange={update('newPassword')} /><span className="hint">{PASSWORD_MIN}+ characters with letters and a number or symbol. Avoid common words, your name or email.</span></label>
+        <label className="field"><span className="label">New password</span><input className="input" type="password" autoComplete="new-password" required minLength={SIGNUP_PASSWORD_MIN} maxLength={128} value={form.newPassword} onChange={update('newPassword')} /><span className="hint">At least {SIGNUP_PASSWORD_MIN} characters.</span></label>
         <label className="field"><span className="label">Confirm new password</span><input className="input" type="password" autoComplete="new-password" required value={form.confirmPassword} onChange={update('confirmPassword')} /></label>
         <Alert>{state.error}</Alert>
       </form>

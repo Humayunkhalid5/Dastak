@@ -179,7 +179,8 @@ exports.setUserPassword = async (req, res) => {
   const password = String(req.body.password || '');
   const user = await User.findOne({ _id: req.params.id, role: { $ne: 'super-admin' } }).select('+password');
   if (!user) return res.status(404).json({ message: 'User not found' });
-  const weak = await newPasswordProblem(password, { email: user.email, name: user.name });
+  // Customers and businesses follow the sign-up rule (minimum length only).
+  const weak = require('../utils/credentials').signupPasswordProblem(password);
   if (weak) return res.status(400).json({ message: weak });
   user.password = await hashPassword(password);
   user.sessionVersion += 1;

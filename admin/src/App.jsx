@@ -6,7 +6,7 @@ import Billing from './Billing.jsx';
 import Trust from './Trust.jsx';
 import { PaymentChecks, PaymentLogs } from './RaastPayments.jsx';
 import Payouts from './Payouts.jsx';
-import { passwordProblem, PASSWORD_MIN } from './credentials.js';
+import { passwordProblem, signupPasswordProblem, PASSWORD_MIN } from './credentials.js';
 import { applyLanguage, savedLanguage } from './i18n/index.js';
 import { DataTable, Empty, Icon, Logo, LogoMark, Modal, Skeleton, Status, ToastProvider, useToast } from './ui.jsx';
 
@@ -460,7 +460,7 @@ function SetPasswordModal({ account, onClose }) {
   };
   const submit = async (event) => {
     event.preventDefault();
-    const weak = passwordProblem(password, { email: account.email, name: account.name });
+    const weak = signupPasswordProblem(password);
     if (weak) { setError(weak); return; }
     if (password !== confirm) { setError('The passwords do not match.'); return; }
     setBusy(true); setError('');

@@ -151,7 +151,7 @@ exports.register = async (req, res) => {
     || (role === 'company' ? businessNameProblem(companyName, 'Company name') : null)
     || phoneProblem(phone)
     || ([address, city, description, registrationNumber].some((value) => value !== undefined && value !== null && typeof value !== 'string') ? 'Some fields have an invalid format' : null)
-    || await newPasswordProblem(password, { email: cleanEmail, name: personName });
+    || require('../utils/credentials').signupPasswordProblem(password);
   if (problem) return res.status(400).json({ message: problem });
   if (await User.exists({ email: cleanEmail })) return res.status(409).json({ message: 'An account with this email already exists' });
 
@@ -328,7 +328,10 @@ exports.updateProfile = async (req, res) => {
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   if (!String(newPassword || '').length) return res.status(400).json({ message: 'Enter a new password' });
-  const weak = await newPasswordProblem(newPassword, { email: req.user.email, name: req.user.name });
+  // The Super Admin keeps the full policy; everyone else only needs the sign-up minimum.
+  const weak = req.user.role === 'super-admin'
+    ? await newPasswordProblem(newPassword, { email: req.user.email, name: req.user.name })
+    : require('../utils/credentials').signupPasswordProblem(newPassword);
   if (weak) return res.status(400).json({ message: weak });
   if (String(newPassword) === String(currentPassword)) return res.status(400).json({ message: 'Choose a password different from the current one' });
   const user = await User.findById(req.user._id).select('+password');

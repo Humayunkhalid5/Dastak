@@ -1,7 +1,6 @@
 // Company teams (Phase 5.6): owner / manager / agent, invite links, on-duty
 // status and chat assignment. Seats are limited by the company's plan.
 const { normalizeEmail, personNameProblem, cleanName } = require('../utils/credentials');
-const { newPasswordProblem } = require('../utils/breachedPassword');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { z } = require('zod');
@@ -120,7 +119,7 @@ exports.acceptInvite = async (req, res) => {
   if (!parsed.success) return res.status(400).json({ message: message(parsed.error) });
   const invite = await pendingInvite(req.params.token);
   if (!invite) return res.status(404).json({ message: 'This invite link is invalid or has expired. Ask for a new one.' });
-  const weak = await newPasswordProblem(parsed.data.password, { email: invite.email, name: parsed.data.name });
+  const weak = require('../utils/credentials').signupPasswordProblem(parsed.data.password);
   if (weak) return res.status(400).json({ message: weak });
   if (await User.exists({ email: invite.email })) return res.status(409).json({ message: 'An account with this email already exists' });
   const claimed = await TeamInvite.findOneAndUpdate({ _id: invite._id, status: 'pending' }, { $set: { status: 'accepted' } }, { new: true });

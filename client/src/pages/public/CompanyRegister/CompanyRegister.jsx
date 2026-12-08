@@ -6,7 +6,7 @@ import { ROUTES } from '../../../constants';
 import AuthShell from '../../../components/public/AuthShell';
 import { Alert, Spinner } from '../../../components/ui';
 import { LogoMark } from '../../../components/ui/Logo';
-import { passwordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, PASSWORD_MIN } from '../../../utils/credentials';
+import { signupPasswordProblem, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, SIGNUP_PASSWORD_MIN } from '../../../utils/credentials';
 
 const STEPS = [
   ['domain', 'Company', 'What your business does and where'],
@@ -81,11 +81,11 @@ function CompanyRegister() {
   };
 
   // Same rules as the server, so problems show on the step where they happen.
-  const passwordHint = form.password ? passwordProblem(form.password, { email: form.email, name: form.ownerName }) : null;
+  const passwordHint = form.password ? signupPasswordProblem(form.password) : null;
   const stepProblem = [
     businessNameProblem(form.companyName, 'Company name'),
     personNameProblem(form.ownerName, 'Owner name') || (normalizeEmail(form.email) ? null : 'Enter a valid email address, like owner@company.pk')
-      || phoneProblem(form.phone, { required: true }) || passwordProblem(form.password, { email: form.email, name: form.ownerName }),
+      || phoneProblem(form.phone, { required: true }) || signupPasswordProblem(form.password),
     null,
   ];
   const stepValid = [
@@ -217,12 +217,12 @@ function CompanyRegister() {
             <label className="field">
               <span className="label">Password</span>
               <span className="relative">
-                <input className="input pr-11" type={showPassword ? 'text' : 'password'} required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" aria-invalid={Boolean(passwordHint)} aria-describedby="company-password-rules" value={form.password} onChange={update('password')} placeholder={`At least ${PASSWORD_MIN} characters`} />
+                <input className="input pr-11" type={showPassword ? 'text' : 'password'} required minLength={SIGNUP_PASSWORD_MIN} maxLength={128} autoComplete="new-password" aria-invalid={Boolean(passwordHint)} aria-describedby="company-password-rules" value={form.password} onChange={update('password')} placeholder={`At least ${SIGNUP_PASSWORD_MIN} characters`} />
                 <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-sunken hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   <span className="material-symbols-outlined text-[19px]">{showPassword ? 'visibility_off' : 'visibility'}</span>
                 </button>
               </span>
-              <span id="company-password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || `At least ${PASSWORD_MIN} characters: mix letters with a number or symbol, or use a passphrase of 16+ characters. Common or leaked passwords, your name and email are not allowed.`}</span>
+              <span id="company-password-rules" className={passwordHint ? 'hint text-danger-fg' : 'hint'}>{passwordHint || `At least ${SIGNUP_PASSWORD_MIN} characters.`}</span>
             </label>
           </>
         )}
