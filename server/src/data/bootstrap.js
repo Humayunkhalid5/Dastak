@@ -301,7 +301,7 @@ async function bootstrap() {
     }
     const booking = mainCompany ? await Booking.findOne({ company: mainCompany._id }).sort({ createdAt: -1 }) : null;
     await seedIndustries({ generatedSlugs: [...providerMap.keys()] }).catch((error) => console.warn(`Industry catalogue skipped: ${error.message}`));
-    await ensureMajorCityCoverage(companyPassword).catch((error) => console.warn(`City coverage skipped: ${error.message}`));
+    if (catalogue.length) await ensureMajorCityCoverage(companyPassword).catch((error) => console.warn(`City coverage skipped: ${error.message}`));
     await pruneGenericStock().catch((error) => console.warn(`Stock cleanup skipped: ${error.message}`));
     await refreshLegacyCovers().catch((error) => console.warn(`Cover refresh skipped: ${error.message}`));
   console.log(`Dastak seed ready: ${existingApprovedProviders} providers already present, ${cities.length} Pakistan cities.`);
@@ -460,7 +460,7 @@ async function bootstrap() {
   }
 
   await seedIndustries({ generatedSlugs: [...providerMap.keys()] }).catch((error) => console.warn(`Industry catalogue skipped: ${error.message}`));
-  await ensureMajorCityCoverage(companyPassword).catch((error) => console.warn(`City coverage skipped: ${error.message}`));
+  if (catalogue.length) await ensureMajorCityCoverage(companyPassword).catch((error) => console.warn(`City coverage skipped: ${error.message}`));
   await pruneGenericStock().catch((error) => console.warn(`Stock cleanup skipped: ${error.message}`));
   await refreshLegacyCovers().catch((error) => console.warn(`Cover refresh skipped: ${error.message}`));
   console.log(`Dastak seed ready: ${createdProviders.length} providers, ${cities.length} Pakistan cities.`);

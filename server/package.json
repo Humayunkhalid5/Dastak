@@ -12,6 +12,7 @@
     "reset:dev-admin": "node src/scripts/resetDevAdmin.js",
     "set-admin": "node src/scripts/setAdminCredentials.js",
     "seed:exempt": "node src/scripts/seedExemptAccount.js",
+    "demo:remove": "node src/scripts/removeDemoData.js",
     "db:setup": "node src/scripts/setupDatabase.js",
     "db:schema": "node src/scripts/exportSchema.js",
     "db:migrate-fleetos": "node src/scripts/migrateFleetosToDastak.js",
