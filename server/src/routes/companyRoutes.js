@@ -18,4 +18,15 @@ router.get('/company/billing/invoices', protect, requireApprovedCompany, require
 router.get('/company/billing/invoices/:id/pdf', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(billing.companyPdf));
 router.get('/companies/:id', asyncHandler(controller.getCompany));
 
+// Custom offers: a special option and price for one customer, made from the chat.
+const offers = require('../controllers/offerController');
+const { requireRole } = require('../middleware/authMiddleware');
+router.get('/company/offers', protect, requireApprovedCompany, asyncHandler(offers.list));
+router.post('/company/offers', protect, requireApprovedCompany, asyncHandler(offers.create));
+router.post('/company/offers/:id/withdraw', protect, requireApprovedCompany, asyncHandler(offers.withdraw));
+router.get('/offers', protect, requireRole('customer'), asyncHandler(offers.mine));
+
+// Turns map coordinates into a street address for "Use my location" (OpenStreetMap, free).
+router.get('/geo/reverse', protect, asyncHandler(require('../controllers/geoController').reverse));
+
 module.exports = router;

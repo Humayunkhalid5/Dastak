@@ -131,6 +131,8 @@ async function onCustomerMessage({ booking, message }) {
     return requestHandoff({ booking, company, reason: 'customer_request', summary: String(message.text).slice(0, 300), by: 'customer', state });
   }
   if (!settings.enabled || settings.mode === 'off' || !aiMaySpeak(state)) return state;
+  // The assistant cannot see photos or hear voice notes: those wait for the team.
+  if (message.attachment?.kind && !String(message.text || '').trim()) return state;
   await scheduleReply(booking, company, message._id);
   return state;
 }

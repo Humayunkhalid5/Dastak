@@ -107,15 +107,34 @@ exports.getChatMessages = async (req, res) => {
   const booking = await authorizedBooking(req, req.params.bookingId);
   if (!booking) return res.status(404).json({ message: 'Conversation not found' });
   await ChatMessage.updateMany({ booking: booking._id, senderRole: { $in: ChatMessage.unreadRolesFor(req.user.role) }, readAt: null }, { $set: { readAt: new Date() } });
-  const messages = await ChatMessage.find({ booking: booking._id }).populate('sender', 'name avatar role').sort({ createdAt: 1 }).lean();
-  return res.json({ booking, messages: messages.map((message) => aiChat.forViewer(message, req.user.role)) });
+  const messages = await ChatMessage.find({ booking: booking._id }).populate('sender', 'name avatar role').populate('offer').sort({ createdAt: 1 }).lean();
+  const { view } = require('./offerController');
+  return res.json({ booking, messages: messages.map((message) => aiChat.forViewer(message.offer?._id ? { ...message, offer: view(message.offer) } : message, req.user.role)) });
 };
 
 exports.sendChatMessage = async (req, res) => {
   const booking = await authorizedBooking(req, req.params.bookingId);
   if (!booking || !booking.customer) return res.status(404).json({ message: 'Conversation not found' });
   const text = String(req.body.text || req.body.message || '').trim();
-  if (!text) return res.status(400).json({ message: 'Message cannot be empty' });
+  if (text.length > 2000) return res.status(400).json({ message: 'Keep a message under 2,000 characters' });
+  // A photo or a voice note, sent as a data URL and stored like other uploads.
+  let attachment;
+  if (req.body.image || req.body.audio) {
+    if (req.body.image && req.body.audio) return res.status(400).json({ message: 'Send one photo or one voice note at a time' });
+    const { validateChatImage, validateVoiceNote } = require('../utils/uploads');
+    const { storeUpload } = require('../utils/storage');
+    const parsed = req.body.image ? validateChatImage(req.body.image) : validateVoiceNote(req.body.audio);
+    const seconds = Number(req.body.durationSeconds);
+    if (req.body.audio && Number.isFinite(seconds) && seconds > 180) return res.status(400).json({ message: 'Voice notes can be up to 3 minutes' });
+    attachment = {
+      kind: req.body.image ? 'image' : 'audio',
+      url: await storeUpload(parsed, req.body.image ? 'chat-photos' : 'voice-notes'),
+      mimeType: parsed.mimeType,
+      size: parsed.size,
+      ...(req.body.audio && Number.isFinite(seconds) && seconds > 0 ? { durationSeconds: Math.round(seconds) } : {}),
+    };
+  }
+  if (!text && !attachment) return res.status(400).json({ message: 'Message cannot be empty' });
   const message = await ChatMessage.create({
     booking: booking._id,
     company: booking.company,
@@ -123,6 +142,7 @@ exports.sendChatMessage = async (req, res) => {
     sender: req.user._id,
     senderRole: req.user.role,
     text,
+    ...(attachment ? { attachment } : {}),
   });
   await Booking.updateOne({ _id: booking._id }, { $set: { updatedAt: new Date() } });
   const io = req.app.get('io');

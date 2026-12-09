@@ -29,6 +29,23 @@ const bookingSchema = new mongoose.Schema({
     model: { type: String, default: '' },
   },
   materials: [{ name: String, quantity: Number, unitPrice: Number }],
+  // Every service or product in this booking (a booking can hold several).
+  // The first one is also kept in service/serviceSnapshot for older screens.
+  items: [{
+    _id: false,
+    service: { type: mongoose.Schema.Types.ObjectId, ref: 'Service', default: null },
+    offer: { type: mongoose.Schema.Types.ObjectId, ref: 'CustomOffer', default: null },
+    name: { type: String, required: true },
+    details: { type: String, default: '' },
+    category: { type: String, default: '' },
+    kind: { type: String, default: 'service' },
+    unit: { type: String, default: '' },
+    price: { type: Number, required: true, min: 0 },
+    quantity: { type: Number, default: 1, min: 1, max: 999 },
+    total: { type: Number, required: true, min: 0 },
+  }],
+  // The customer asked for the work as soon as possible.
+  urgent: { type: Boolean, default: false, index: true },
   quantity: { type: Number, default: 1, min: 1, max: 999 },
   fulfillment: {
     type: { type: String, enum: ['onsite', 'delivery', 'pickup', 'instore', 'remote'], default: 'onsite' },
@@ -74,6 +91,7 @@ const bookingSchema = new mongoose.Schema({
   },
   paymentStatus: { type: String, enum: ['unpaid', 'pending', 'paid', 'failed'], default: 'unpaid', index: true },
   cancellationReason: { type: String, default: '' },
+  cancelledBy: { type: String, enum: ['customer', 'company', 'super-admin', 'system', ''], default: '' },
   // What the customer described when booking (visible to the company).
   notes: { type: String, default: '', maxlength: 2000 },
   idempotencyKey: { type: String },

@@ -154,7 +154,7 @@ async function run() {
       method: 'POST',
       body: {
         name: `${nameMarker} Client`, email: created.customerEmail, password: customerPassword,
-        phone: '+92 300 1112233', address: 'Blue Area, Islamabad', city: 'Islamabad', role: 'customer',
+        phone: '03001112233', address: 'Blue Area, Islamabad', city: 'Islamabad', role: 'customer',
       },
       expected: [201],
     });
@@ -195,7 +195,7 @@ async function run() {
     const companyRegistration = await request('/auth/register', {
       method: 'POST', expected: [201], body: {
         ownerName: `${nameMarker} Owner`, companyName: `${marker} Digital Services`, registrationNumber: `REG-${runId}`,
-        email: created.companyEmail, password: companyPassword, phone: '+92 300 4445566',
+        email: created.companyEmail, password: companyPassword, phone: '03004445566',
         address: 'Blue Area, Islamabad', city: 'Islamabad', businessCategory: 'digital-technology', description: `${marker} digital technology company`, role: 'company',
         logo: `data:image/png;base64,${PNG_1PX}`,
         businessLicense: { name: `${marker}-license.pdf`, data: `data:application/pdf;base64,${license}` },
@@ -229,7 +229,7 @@ async function run() {
 
     const settings = await request('/company/settings', {
       method: 'PUT', token: companyToken,
-      body: { description: `${marker} cloud installation and digital support`, phone: '+92 300 4445577', areas: ['Blue Area', 'F-7'] },
+      body: { description: `${marker} cloud installation and digital support`, phone: '03004445577', areas: ['Blue Area', 'F-7'] },
     });
     assert(settings.data.company.phone.endsWith('5577'), 'company profile update persists');
     const configuredDashboard = await request('/company/dashboard', { token: companyToken });
@@ -315,7 +315,7 @@ async function run() {
     await adminReviewEvent;
     pass('Super Admin is asked to verify the payment live');
     const companyApprovedEvent = nextSocketEvent(companySocket, 'payment:event', (payload) => payload?.bookingId === created.bookingId && payload?.type === 'payment:approved');
-    const paymentApproval = await request(`/admin/payment-checks/${created.bookingId}/approve`, { method: 'POST', token: superAdminToken, body: { note: 'QA check' } });
+    const paymentApproval = await request(`/admin/payment-checks/${created.bookingId}/approve`, { method: 'POST', token: superAdminToken, body: { receivedAmount: openPayment.payableAmount, tid, note: 'QA check' } });
     assert(paymentApproval.data.entry?.tid === tid && /^HUMAN_ADMIN/.test(paymentApproval.data.entry.verifiedBy), 'Super Admin approval writes the permanent ledger row');
     const companyApproved = await companyApprovedEvent;
     assert(companyApproved.verifiedByType === 'HUMAN_ADMIN', 'business sees the approval live');

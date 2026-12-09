@@ -61,13 +61,20 @@ function situationNote(company, availability, now = new Date()) {
  * (company messages prefixed "[Team]:" so the model knows a person wrote them).
  * System notices are skipped.
  */
+// Pictures and voice notes are not sent to the model; it is told one arrived.
+const ATTACHMENT_NOTE = { image: '[sent a photo]', audio: '[sent a voice note]' };
+function contentOf(message) {
+  const note = ATTACHMENT_NOTE[message.attachment?.kind];
+  return [note, message.text].filter(Boolean).join(' ') || '[empty message]';
+}
+
 function historyToMessages(messages, limit = 20) {
   return messages
     .filter((message) => message.senderRole !== 'system')
     .slice(-limit)
     .map((message) => (message.senderRole === 'customer'
-      ? { role: 'user', content: message.text }
-      : { role: 'assistant', content: message.senderRole === 'company' ? `[Team]: ${message.text}` : message.text }));
+      ? { role: 'user', content: contentOf(message) }
+      : { role: 'assistant', content: message.senderRole === 'company' ? `[Team]: ${contentOf(message)}` : contentOf(message) }));
 }
 
 module.exports = { PROMPT_VERSION, buildSystemPrompt, situationNote, historyToMessages };

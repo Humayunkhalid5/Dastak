@@ -55,6 +55,55 @@ async function resolveCompany(identifier) {
   return Company.findOne({ ...filter, approvalStatus: 'approved' });
 }
 
+/**
+ * The lines of a new booking. Prices always come from the business's own
+ * services or offers, never from the request.
+ */
+async function resolveItems(req, company) {
+  const fail = (message, status = 400) => { const error = new Error(message); error.status = status; throw error; };
+  const raw = Array.isArray(req.body.items) && req.body.items.length
+    ? req.body.items
+    : [{ serviceId: req.body.serviceId, serviceName: typeof req.body.service === 'object' ? req.body.service?.name : req.body.serviceName || req.body.service, quantity: req.body.quantity }];
+  if (raw.length > 20) fail('A booking can hold up to 20 items');
+  const offerIds = [];
+  const wanted = new Map(); // service id -> quantity
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') fail('Choose an active service from this company');
+    if (entry.offerId) { offerIds.push(String(entry.offerId)); continue; }
+    let found = null;
+    if (entry.serviceId && mongoose.isValidObjectId(entry.serviceId)) found = await Service.findOne({ _id: entry.serviceId, company: company._id, status: 'Active' }).lean();
+    if (!found && typeof entry.serviceName === 'string' && entry.serviceName) found = await Service.findOne({ company: company._id, name: entry.serviceName, status: 'Active' }).lean();
+    if (!found) fail('Choose an active service from this company');
+    const qty = Math.round(Number(entry.quantity || 1));
+    // Products and services priced per unit (per metre, per hour...) take a quantity; others are one job.
+    const perUnit = found.kind === 'product' || Boolean(found.unit);
+    const quantity = perUnit ? Math.min(Math.max(Number.isFinite(qty) ? qty : 1, 1), 999) : 1;
+    const key = String(found._id);
+    wanted.set(key, { service: found, quantity: Math.min(999, (wanted.get(key)?.quantity || 0) + quantity) });
+  }
+  if (offerIds.length && req.user.role !== 'customer') fail('Only the customer can book a special offer');
+  const offers = require('./offerController');
+  // Checked now (read only); reserved just before the booking is written.
+  const uniqueOffers = [...new Set(offerIds)];
+  const found = uniqueOffers.length ? await offers.findOpen(uniqueOffers, { customerId: req.user._id, companyId: company._id }) : [];
+  let reserved = [];
+  const items = [
+    ...found.map((offer) => ({ service: offer.basedOn || null, offer: offer._id, name: offer.title, details: offer.details || '', category: 'Special offer', kind: 'service', unit: offer.unit || '', price: offer.price, quantity: offer.quantity || 1, total: offer.price })),
+    ...[...wanted.values()].map(({ service, quantity }) => ({ service: service._id, name: service.name, details: '', category: service.category || '', kind: service.kind || 'service', unit: service.unit || '', price: service.price, quantity, total: Math.round(service.price * quantity * 100) / 100 })),
+  ];
+  if (!items.length) fail('Choose an active service from this company');
+  const firstService = items.find((item) => item.service)?.service || null;
+  return {
+    items,
+    service: firstService ? { _id: firstService } : null,
+    reserve: async () => { reserved = uniqueOffers.length ? await offers.reserve(uniqueOffers, { customerId: req.user._id, companyId: company._id }) : []; },
+    release: () => offers.release(reserved),
+    attach: async (bookingId) => {
+      if (reserved.length) await require('../models/CustomOffer').updateMany({ _id: { $in: reserved.map((offer) => offer._id) } }, { $set: { booking: bookingId } });
+    },
+  };
+}
+
 exports.createBooking = async (req, res) => {
   const idempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey || null;
   if (idempotencyKey && req.user.role === 'customer') {
@@ -67,15 +116,12 @@ exports.createBooking = async (req, res) => {
     : await resolveCompany(req.body.companyId || req.body.company);
   if (!company || company.approvalStatus !== 'approved') return res.status(404).json({ message: 'Approved company not found' });
 
-  let service = null;
-  if (req.body.serviceId && mongoose.isValidObjectId(req.body.serviceId)) {
-    service = await Service.findOne({ _id: req.body.serviceId, company: company._id, status: 'Active' });
-  }
-  if (!service && (req.body.serviceName || req.body.service)) {
-    const serviceName = typeof req.body.service === 'object' ? req.body.service.name : req.body.serviceName || req.body.service;
-    service = await Service.findOne({ company: company._id, name: serviceName, status: 'Active' });
-  }
-  if (!service) return res.status(400).json({ message: 'Choose an active service from this company' });
+  // One or more services, products or special offers. Older clients send a
+  // single serviceId/serviceName (+ quantity); the booking form sends items[].
+  let lines;
+  try { lines = await resolveItems(req, company); } catch (error) { return res.status(error.status || 400).json({ message: error.message }); }
+  const service = lines.service;
+  const items = lines.items;
 
   const offered = fulfillmentOptionsFor(company);
   const fulfillment = req.body.fulfillment?.type || req.body.fulfillment || offered[0];
@@ -83,34 +129,56 @@ exports.createBooking = async (req, res) => {
   if (fulfillmentOf(fulfillment).needsAddress && req.user.role === 'customer' && !String(req.body.location?.address || req.body.location || req.user.address || '').trim()) {
     return res.status(400).json({ message: fulfillment === 'delivery' ? 'Add the delivery address' : 'Add the address where the work should happen' });
   }
-  const wanted = Math.round(Number(req.body.quantity || 1));
-  const quantity = service.kind === 'product' ? Math.min(Math.max(Number.isFinite(wanted) ? wanted : 1, 1), 999) : 1;
+  const quantity = items[0].quantity;
   const fee = fulfillment === 'delivery' ? Number(company.deliveryFee || 0) : 0;
 
-  const scheduledAt = parseScheduledAt(req.body);
+  // Urgent: as soon as possible, so the time is now and the business is told it is urgent.
+  const urgent = req.body.urgent === true || req.body.urgent === 'true';
+  const scheduledAt = urgent ? new Date() : parseScheduledAt(req.body);
   if (Number.isNaN(scheduledAt.getTime())) return res.status(400).json({ message: 'A valid booking date and time is required' });
   if (req.user.role === 'customer' && scheduledAt.getTime() < Date.now() - 15 * 60 * 1000) return res.status(400).json({ message: 'Choose a time in the future for this booking' });
   // Only the business adds materials (with its own prices); a customer's request cannot change the bill.
   const finite = (value, fallback, min, max) => { const number = Number(value); return Number.isFinite(number) ? Math.min(Math.max(number, min), max) : fallback; };
-  const materials = req.user.role === 'company' && Array.isArray(req.body.materials) ? req.body.materials.slice(0, 50).map((item) => ({
+  let materials = req.user.role === 'company' && Array.isArray(req.body.materials) ? req.body.materials.slice(0, 50).map((item) => ({
     name: String(item?.name || '').slice(0, 120),
     quantity: finite(item?.quantity || 1, 1, 1, 10_000),
     unitPrice: finite(item?.unitPrice || 0, 0, 0, 10_000_000),
   })) : [];
+  // Customers may add extras from the business's own stock: chosen by id, priced by the business.
+  if (req.user.role === 'customer' && Array.isArray(req.body.addOns) && req.body.addOns.length) {
+    const Inventory = require('../models/Inventory');
+    const wantedAddOns = req.body.addOns.slice(0, 50).filter((entry) => mongoose.isValidObjectId(entry?.inventoryId));
+    const stock = await Inventory.find({ _id: { $in: wantedAddOns.map((entry) => entry.inventoryId) }, company: company._id }).lean();
+    const byId = new Map(stock.map((item) => [String(item._id), item]));
+    materials = wantedAddOns.map((entry) => {
+      const item = byId.get(String(entry.inventoryId));
+      const qty = Math.round(finite(entry.quantity, 0, 0, 999));
+      if (!item || qty < 1) return null;
+      return { name: item.name, quantity: item.quantity > 0 ? Math.min(qty, item.quantity) : qty, unitPrice: Number(item.unitPrice || 0) };
+    }).filter(Boolean);
+  }
   const materialsTotal = materials.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-  const serviceTotal = service.price * quantity;
-  const tax = Math.round((serviceTotal + materialsTotal) * 0.085);
+  const serviceTotal = Math.round(items.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
+  // No tax on bookings (the business's choice). BOOKING_TAX_RATE=0.085 brings it back.
+  const tax = Math.round((serviceTotal + materialsTotal) * (Number(process.env.BOOKING_TAX_RATE) || 0));
   const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
   const customerName = req.user.role === 'customer' ? req.user.name : text(req.body.customerName, 80);
   const customerEmail = req.user.role === 'customer' ? req.user.email : text(req.body.customerEmail, 254);
   if (!customerName) return res.status(400).json({ message: 'Customer name is required' });
+  try { await lines.reserve(); } catch (error) { return res.status(error.status || 409).json({ message: error.message }); }
 
-  const booking = await Booking.create({
+  const first = items[0];
+  const summaryName = items.length > 1 ? `${first.name} + ${items.length - 1} more` : first.name;
+  let booking;
+  try {
+  booking = await Booking.create({
     reference: `DST-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`,
     customer: req.user.role === 'customer' ? req.user._id : null,
     company: company._id,
-    service: service._id,
-    serviceSnapshot: { name: service.name, category: service.category, price: service.price, kind: service.kind || 'service', unit: service.unit || '' },
+    service: service?._id || null,
+    serviceSnapshot: { name: summaryName, category: first.category, price: first.price, kind: first.kind, unit: first.unit },
+    items,
+    urgent,
     quantity,
     fulfillment: { type: fulfillment, fee },
     customerName,
@@ -128,8 +196,13 @@ exports.createBooking = async (req, res) => {
       ? { tracking: { destination: { lat: Number(req.body.coordinates.lat), lng: Number(req.body.coordinates.lng), label: bookingLocation(req, company, fulfillment) } } }
       : {}),
     ...(idempotencyKey ? { idempotencyKey } : {}),
-    statusHistory: [{ status: 'Pending', at: new Date(), byRole: req.user.role }],
+    statusHistory: [{ status: 'Pending', at: new Date(), byRole: req.user.role, note: urgent ? 'Urgent: as soon as possible' : '' }],
   });
+  } catch (error) {
+    await lines.release();
+    throw error;
+  }
+  await lines.attach(booking._id);
 
   // Phase 6.6: no-show risk at booking time, stored as a label for later evaluation.
   if (booking.customer) {
@@ -162,8 +235,8 @@ exports.createBooking = async (req, res) => {
   // Emit Notification to Company
   await createNotification({
     recipientCompany: company._id,
-    title: fulfillment === 'delivery' || fulfillment === 'pickup' ? 'New order' : 'New request',
-    message: `${booking.reference} from ${customerName}: ${quantity > 1 ? `${quantity} × ` : ''}${service.name} (${fulfillmentOf(fulfillment).label.toLowerCase()}).${awaitingPayment ? ' Waiting for the customer to pay; you can start once it is confirmed.' : ''}`,
+    title: `${urgent ? 'Urgent: ' : ''}${fulfillment === 'delivery' || fulfillment === 'pickup' ? 'New order' : 'New request'}`,
+    message: `${booking.reference} from ${customerName}: ${items.map((item) => `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}`).join(', ')} (${fulfillmentOf(fulfillment).label.toLowerCase()})${urgent ? ', needed as soon as possible' : ''}.${awaitingPayment ? ' Waiting for the customer to pay; you can start once it is confirmed.' : ''}`,
     type: 'booking',
     referenceId: booking.reference,
     link: '/company/bookings',
@@ -208,16 +281,22 @@ exports.updateBooking = async (req, res) => {
   if (!booking) return res.status(404).json({ message: 'Booking not found' });
   const requestedStatus = normalizeStatus(req.body.status);
 
+  // Whoever cancels must say why; the other side and the Super Admin see it.
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().replace(/\s+/g, ' ') : '';
+  const reasonProblem = reason.length < 5 ? 'Tell us why you are cancelling (at least 5 characters)' : reason.length > 500 ? 'Keep the reason under 500 characters' : null;
   if (req.user.role === 'customer') {
     if (requestedStatus !== 'Cancelled' || !['Pending', 'Assigned'].includes(booking.status)) return res.status(409).json({ message: 'Customers can only cancel pending or assigned bookings' });
+    if (reasonProblem) return res.status(400).json({ message: reasonProblem });
     booking.status = 'Cancelled';
-    booking.cancellationReason = String(req.body.reason || 'Cancelled by customer').slice(0, 500);
+    booking.cancellationReason = reason;
+    booking.cancelledBy = 'customer';
   } else {
     if (requestedStatus === 'Cancelled') {
       if (['Paid', 'Cancelled'].includes(booking.status)) return res.status(409).json({ message: 'This booking is already terminal' });
-      if (!String(req.body.reason || '').trim()) return res.status(400).json({ message: 'A cancellation reason is required' });
+      if (reasonProblem) return res.status(400).json({ message: reasonProblem.replace('Tell us why you are cancelling', 'A cancellation reason is required') });
       booking.status = 'Cancelled';
-      booking.cancellationReason = String(req.body.reason).slice(0, 500);
+      booking.cancellationReason = reason;
+      booking.cancelledBy = 'company';
     } else if (requestedStatus) {
       const unpaid = require('../payments/service').paymentBlocks(booking);
       if (unpaid) return res.status(409).json({ message: unpaid });
@@ -251,12 +330,30 @@ exports.updateBooking = async (req, res) => {
   const populatedBooking = await booking.populate('technician', 'name status');
   const io = req.app.get('io');
 
+  const cancelled = requestedStatus === 'Cancelled';
+  // A customer's cancellation (with the reason) goes to the business.
+  if (cancelled && req.user.role === 'customer') {
+    await createNotification({
+      recipientCompany: booking.company,
+      title: 'Booking cancelled by the customer',
+      message: `${booking.reference} (${booking.serviceSnapshot?.name || 'booking'}) was cancelled by ${booking.customerName}. Reason: ${booking.cancellationReason}`,
+      type: 'status_change',
+      referenceId: booking.reference,
+      link: '/company/bookings',
+      io,
+    });
+  }
+  // Every cancellation shows up live in the Super Admin console.
+  if (cancelled) {
+    try { require('../realtime/emit').emitTo('super-admins', 'platform:updated', { type: 'booking:cancelled', reference: booking.reference }); } catch { /* sockets off */ }
+  }
+
   // Notify customer of status change
-  if (booking.customer) {
+  if (booking.customer && !(cancelled && req.user.role === 'customer')) {
     await createNotification({
       recipientUser: booking.customer,
-      title: `Booking ${booking.reference} Updated`,
-      message: `${booking.serviceSnapshot?.name || 'Your booking'}: ${fulfillmentOf(fulfillmentTypeOf(booking)).labels[booking.status] || booking.status}.`,
+      title: cancelled ? `Booking ${booking.reference} cancelled` : `Booking ${booking.reference} Updated`,
+      message: cancelled ? `${booking.serviceSnapshot?.name || 'Your booking'} was cancelled by the business. Reason: ${booking.cancellationReason}` : `${booking.serviceSnapshot?.name || 'Your booking'}: ${fulfillmentOf(fulfillmentTypeOf(booking)).labels[booking.status] || booking.status}.`,
       type: 'status_change',
       referenceId: booking.reference,
       link: '/customer/bookings',

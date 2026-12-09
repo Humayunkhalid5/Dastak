@@ -113,9 +113,25 @@ async function audit(req, action, booking, reason) {
 
 exports.adminApprove = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
-  const { receivedAmount, tid, channel, note } = req.body || {};
-  if (tid !== undefined && tid !== '' && !/^[A-Za-z0-9-]{5,40}$/.test(String(tid))) return bad(res, 400, 'TID should be 5 to 40 letters or numbers');
-  const result = await payments.adminApprove(req.params.bookingId, req.user, { receivedAmount, tid, channel, note });
+  const { receivedAmount, tid, channel } = req.body || {};
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  // A person approving must enter what they actually saw in the bank app.
+  const amountText = String(receivedAmount ?? '').trim();
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(amountText) || !(Number(amountText) > 0)) return bad(res, 400, 'Enter the amount received as a number, like 2713.20');
+  const tidText = String(tid ?? '').trim();
+  if (!tidText) return bad(res, 400, 'Enter the transaction ID (TID) from the bank alert or app');
+  if (!/^[A-Za-z0-9-]{5,40}$/.test(tidText)) return bad(res, 400, 'The TID should be 5 to 40 letters or numbers');
+  if (note.length > 500) return bad(res, 400, 'Keep the note under 500 characters');
+  if (await require('../models/PaymentLedger').exists({ tid: tidText.toUpperCase() })) return bad(res, 409, `TID ${tidText.toUpperCase()} is already recorded for another payment`);
+  const target = await Booking.findById(req.params.bookingId).select('raast').lean();
+  if (!target?.raast?.state) return bad(res, 404, 'Booking not found');
+  const amount = Number(amountText);
+  const due = Number(target.raast.payableAmount ?? target.raast.baseAmount ?? 0);
+  const base = Number(target.raast.baseAmount ?? due);
+  if (amount + 0.009 < base) return bad(res, 409, `Rs. ${amount.toFixed(2)} is less than the booking price of Rs. ${base.toFixed(2)}. Reject it, or ask the customer to pay the rest`);
+  if (amount > due * 2 + 1) return bad(res, 409, `Rs. ${amount.toFixed(2)} is far more than the Rs. ${due.toFixed(2)} due. Check the amount`);
+  if (Math.abs(amount - due) > 0.009 && note.length < 5) return bad(res, 400, `The amount differs from the Rs. ${due.toFixed(2)} due. Add a note saying why you are approving it`);
+  const result = await payments.adminApprove(req.params.bookingId, req.user, { receivedAmount: amount, tid: tidText, channel, note });
   if (!result.ok) {
     const messages = { not_found: 'Booking not found', bad_amount: 'Enter the amount you received', already_paid: 'This booking is already paid', not_open: 'This booking has no payment to approve', duplicate_tid: 'That TID is already in the ledger for another booking' };
     return bad(res, result.reason === 'not_found' ? 404 : 409, messages[result.reason] || 'Could not approve this payment');
@@ -126,8 +142,9 @@ exports.adminApprove = async (req, res) => {
 
 exports.adminReject = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
-  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-  if (reason.length < 3) return bad(res, 400, 'Say why the payment is rejected');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().replace(/\s+/g, ' ') : '';
+  if (reason.length < 10 || !/\p{L}{3}/u.test(reason)) return bad(res, 400, 'Write a clear reason for the customer (at least 10 characters)');
+  if (reason.length > 300) return bad(res, 400, 'Keep the reason under 300 characters');
   const result = await payments.adminReject(req.params.bookingId, req.user, reason);
   if (!result.ok) return bad(res, 409, 'This booking has no payment to reject');
   await audit(req, 'payment.reject', result.booking._id, reason);

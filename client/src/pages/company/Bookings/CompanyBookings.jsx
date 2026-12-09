@@ -119,7 +119,7 @@ export default function CompanyBookings() {
                   <Avatar name={booking.customerName} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{booking.customerName}</span>
-                    <span className="block truncate text-[12.5px] text-muted">{(booking.quantity || 1) > 1 ? `${booking.quantity} × ` : ''}{booking.serviceSnapshot?.name}</span>
+                    <span className="block truncate text-[12.5px] text-muted">{booking.urgent && <span className="badge badge-danger mr-1.5">Urgent</span>}{(booking.quantity || 1) > 1 && !(booking.items?.length > 1) ? `${booking.quantity} × ` : ''}{booking.serviceSnapshot?.name}</span>
                     <FulfillmentTag booking={booking} />
                     <span className="block text-[12px] text-subtle">{formatDateTime(booking.scheduledAt)}</span>
                   </span>
@@ -152,7 +152,7 @@ export default function CompanyBookings() {
                         <span className="min-w-0 whitespace-nowrap"><span className="block font-semibold hover:text-brand-fg">{booking.customerName}</span><span className="font-mono text-[11.5px] text-subtle">{booking.reference}</span><span className="block text-[11.5px] text-subtle 2xl:hidden">{formatDateTime(booking.scheduledAt)}</span></span>
                       </button>
                     </td>
-                    <td><p className="max-w-[240px] truncate font-medium" title={booking.serviceSnapshot?.name}>{(booking.quantity || 1) > 1 ? `${booking.quantity} × ` : ''}{booking.serviceSnapshot?.name}</p><p className="flex max-w-[240px] items-center gap-2 truncate text-[12px] text-subtle"><FulfillmentTag booking={booking} />{fulfillmentOf(bookingFulfillment(booking)).needsAddress && <span className="truncate">{booking.location}</span>}</p></td>
+                    <td><p className="max-w-[240px] truncate font-medium" title={booking.serviceSnapshot?.name}>{booking.urgent && <span className="badge badge-danger mr-1.5">Urgent</span>}{(booking.quantity || 1) > 1 && !(booking.items?.length > 1) ? `${booking.quantity} × ` : ''}{booking.serviceSnapshot?.name}</p><p className="flex max-w-[240px] items-center gap-2 truncate text-[12px] text-subtle"><FulfillmentTag booking={booking} />{fulfillmentOf(bookingFulfillment(booking)).needsAddress && <span className="truncate">{booking.location}</span>}</p></td>
                     <td className="hidden whitespace-nowrap text-muted 2xl:table-cell">{formatDateTime(booking.scheduledAt)}</td>
                     <td><div className="flex flex-col items-start gap-1"><StatusBadge status={booking.status} fulfillment={bookingFulfillment(booking)} /><PaymentStateBadge booking={booking} /></div></td>
                     {staffManaged && <td>{tab === 'inquiries' ? <span className="text-subtle">—</span> : <StaffSelect booking={booking} staff={staff} onAssign={actions.assign} disabled={actions.busy === booking._id || paymentLocked(booking)} />}</td>}

@@ -136,7 +136,8 @@ async function deliver(message) {
   const { accessToken, graphVersion } = config();
   const company = await Company.findById(booking.company).select('whatsapp').lean();
   if (!accessToken || !company?.whatsapp?.phoneNumberId) { await mark({ status: 'skipped', error: 'WHATSAPP_ACCESS_TOKEN or phone number id not set' }); return null; }
-  let text = message.text;
+  let text = message.text || '';
+  if (message.attachment?.kind) text = `${text}${text ? ' ' : ''}(${message.attachment.kind === 'image' ? 'Photo' : 'Voice note'}: open the Dastak app to view it.)`;
   if (message.bookingDraft?.serviceName) text += `\n\nTo confirm ${message.bookingDraft.serviceName}, reply "yes" and our team will book it for you.`;
   try {
     const result = await transport({

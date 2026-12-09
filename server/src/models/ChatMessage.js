@@ -8,7 +8,17 @@ const chatMessageSchema = new mongoose.Schema({
   // ai = written by the AI assistant for the company; system = automatic
   // notices (away message, handoff notice). Both count as the company side.
   senderRole: { type: String, enum: ['customer', 'company', 'ai', 'system'], required: true },
-  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  // Text is optional when the message carries a picture or a voice note.
+  text: { type: String, default: '', trim: true, maxlength: 2000 },
+  attachment: {
+    kind: { type: String, enum: ['image', 'audio'] },
+    url: String, // stored file URL, or a data URL when STORAGE_DRIVER=inline
+    mimeType: String,
+    size: Number,
+    durationSeconds: Number,
+  },
+  // A custom offer from the business (see models/CustomOffer.js).
+  offer: { type: mongoose.Schema.Types.ObjectId, ref: 'CustomOffer', default: undefined },
   readAt: { type: Date, default: null },
   // Where the message came from / goes to. WhatsApp messages carry Meta's
   // message id so retried webhooks are not stored twice.

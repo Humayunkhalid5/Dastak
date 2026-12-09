@@ -9,6 +9,7 @@ router.post('/auth/logout', asyncHandler(controller.adminLogout));
 router.use(protectAdmin, requireRole('super-admin'));
 router.get('/auth/me', asyncHandler(controller.adminMe));
 router.get('/overview', asyncHandler(controller.overview));
+router.get('/traffic', (req, res) => res.json(require('../observability/traffic').snapshot({ io: req.app.get('io') })));
 router.get('/companies', asyncHandler(controller.listCompanies));
 router.get('/requests', asyncHandler(controller.listRequests));
 router.get('/reviews', asyncHandler(controller.listReviews));

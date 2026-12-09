@@ -47,7 +47,7 @@ export function FeedbackProvider({ children }) {
 
   const submitPrompt = (event) => {
     event.preventDefault();
-    if (dialog?.required !== false && !value.trim()) return;
+    if (dialog?.required !== false && value.trim().length < (dialog?.minLength || 1)) return;
     close(value.trim());
   };
 
@@ -69,7 +69,7 @@ export function FeedbackProvider({ children }) {
               data-autofocus
               className={`btn ${dialog.tone === 'danger' ? 'btn-danger-solid' : 'btn-primary'}`}
               onClick={dialog.kind === 'confirm' ? () => close(true) : undefined}
-              disabled={dialog.kind === 'prompt' && dialog.required !== false && !value.trim()}
+              disabled={dialog.kind === 'prompt' && dialog.required !== false && value.trim().length < (dialog.minLength || 1)}
             >
               {dialog.confirmLabel}
             </button>
@@ -80,8 +80,9 @@ export function FeedbackProvider({ children }) {
           <form id="feedback-prompt" onSubmit={submitPrompt} className="field">
             {dialog.label && <span className="label">{dialog.label}</span>}
             {dialog.multiline
-              ? <textarea className="textarea" value={value} onChange={(event) => setValue(event.target.value)} placeholder={dialog.placeholder} />
-              : <input className="input" value={value} onChange={(event) => setValue(event.target.value)} placeholder={dialog.placeholder} />}
+              ? <textarea className="textarea" value={value} maxLength={dialog.maxLength} onChange={(event) => setValue(event.target.value)} placeholder={dialog.placeholder} />
+              : <input className="input" value={value} maxLength={dialog.maxLength} onChange={(event) => setValue(event.target.value)} placeholder={dialog.placeholder} />}
+            {dialog.minLength > 1 && value.trim().length < dialog.minLength && <span className="mt-1 text-[12px] text-subtle">At least {dialog.minLength} characters</span>}
           </form>
         ) : dialog?.body || null}
       </Modal>

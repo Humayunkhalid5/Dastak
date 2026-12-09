@@ -96,7 +96,7 @@ function personNameProblem(value, label = 'Name') {
   const name = value.trim().replace(/\s+/g, ' ');
   if (name.length < 2) return `${label} must be at least 2 characters`;
   if (name.length > 80) return `${label} must be at most 80 characters`;
-  if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(name)) return `${label} can only contain letters, spaces, dots, apostrophes and hyphens`;
+  if (!/^[\p{L}\p{M}]+( [\p{L}\p{M}]+)*$/u.test(name)) return `${label} can only contain letters and spaces`;
   if ((name.match(/\p{L}/gu) || []).length < 2) return `${label} must contain at least two letters`;
   return null;
 }
@@ -118,8 +118,8 @@ const cleanName = (value) => String(value).trim().replace(/\s+/g, ' ');
 function phoneProblem(value, { required = false } = {}) {
   if (value === undefined || value === null || value === '') return required ? 'Phone number is required' : null;
   if (typeof value !== 'string') return 'Enter a valid phone number';
-  const digits = value.replace(/[\s()-]/g, '');
-  if (!/^(\+92|0092|0)\d{9,10}$/.test(digits)) return 'Enter a Pakistani phone number, for example 0300 1234567';
+  // Exactly 11 digits and nothing else, like 03001234567 (the business's rule).
+  if (!/^0\d{10}$/.test(value.trim())) return 'Enter an 11-digit phone number using digits only, for example 03001234567';
   return null;
 }
 

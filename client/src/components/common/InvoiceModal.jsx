@@ -66,7 +66,7 @@ export default function InvoiceModal({ bookingId, onClose }) {
 
           <dl className="ml-auto grid w-full max-w-xs gap-2">
             <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums">{formatCurrency(invoice.subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted">Tax (8.5%)</dt><dd className="tabular-nums">{formatCurrency(invoice.taxAmount)}</dd></div>
+            {invoice.taxAmount > 0 && <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd className="tabular-nums">{formatCurrency(invoice.taxAmount)}</dd></div>}
             {invoice.discountAmount > 0 && <div className="flex justify-between text-success-fg"><dt>Discount</dt><dd className="tabular-nums">−{formatCurrency(invoice.discountAmount)}</dd></div>}
             <div className="divider" />
             <div className="flex justify-between text-[16px] font-bold"><dt>Total</dt><dd className="tabular-nums">{formatCurrency(invoice.netTotal)}</dd></div>

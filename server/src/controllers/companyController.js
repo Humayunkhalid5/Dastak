@@ -227,7 +227,8 @@ exports.updateCompanySettings = async (req, res) => {
   const textFields = ['name', 'description', 'phone', 'location', 'city', 'province', 'businessCategory'];
   if (textFields.some((key) => updates[key] !== undefined && typeof updates[key] !== 'string')) return res.status(400).json({ message: 'Some fields have an invalid format' });
   if (updates.areas !== undefined && (!Array.isArray(updates.areas) || updates.areas.length > 50 || updates.areas.some((area) => typeof area !== 'string' || area.length > 80))) return res.status(400).json({ message: 'Areas must be a list of up to 50 short names' });
-  const fieldProblem = (updates.name !== undefined ? businessNameProblem(updates.name, 'Company name') : null) || phoneProblem(updates.phone)
+  // A phone saved before the 11-digit rule may be sent back unchanged.
+  const fieldProblem = (updates.name !== undefined ? businessNameProblem(updates.name, 'Company name') : null) || (updates.phone !== req.company.phone ? phoneProblem(updates.phone) : null)
     || (updates.description && updates.description.length > 2000 ? 'Description must be at most 2,000 characters' : null)
     || (updates.location && updates.location.length > 300 ? 'Address must be at most 300 characters' : null);
   if (fieldProblem) return res.status(400).json({ message: fieldProblem });

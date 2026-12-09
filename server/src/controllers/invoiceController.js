@@ -14,7 +14,7 @@ async function generateInvoiceForBooking(bookingId) {
   // Only the delivery fee the customer saw when ordering; never a surprise add-on.
   const travelFee = booking.pricing?.fee || 0;
   const subtotal = laborFee + materialsCost + travelFee;
-  const taxAmount = booking.pricing?.tax || Math.round(subtotal * 0.085);
+  const taxAmount = booking.pricing?.tax || 0;
   const discountAmount = 0;
   const netTotal = subtotal + taxAmount - discountAmount;
 

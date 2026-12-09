@@ -1,6 +1,8 @@
 // No SVG: it is a document that can carry script, and user uploads are shown across the site.
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const LICENSE_TYPES = new Set(['application/pdf', ...IMAGE_TYPES]);
+// Voice notes as browsers record them: Chrome/Firefox/Android give WebM or Ogg (Opus), Safari/iPhone gives MP4 (AAC).
+const AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/aac']);
 
 function parseDataUrl(value, { label, allowedTypes, maxBytes }) {
   const input = String(value || '');
@@ -31,6 +33,11 @@ const SIGNATURES = {
   'image/jpeg': (buffer) => buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff,
   'image/webp': (buffer) => buffer.subarray(0, 4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP',
   'application/pdf': (buffer) => buffer.subarray(0, 5).toString('latin1') === '%PDF-',
+  'audio/webm': (buffer) => buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
+  'audio/ogg': (buffer) => buffer.subarray(0, 4).toString('latin1') === 'OggS',
+  'audio/mp4': (buffer) => buffer.subarray(4, 8).toString('latin1') === 'ftyp',
+  'audio/mpeg': (buffer) => buffer.subarray(0, 3).toString('latin1') === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0),
+  'audio/aac': (buffer) => buffer[0] === 0xff && (buffer[1] & 0xf6) === 0xf0,
 };
 
 function validateLogo(value) {
@@ -49,4 +56,12 @@ function validatePaymentProof(value) {
   return parseDataUrl(value, { label: 'Payment screenshot', allowedTypes: IMAGE_TYPES, maxBytes: 3 * 1024 * 1024 });
 }
 
-module.exports = { validateLogo, validateAvatar, validateBusinessLicense, validatePaymentProof };
+function validateChatImage(value) {
+  return parseDataUrl(value, { label: 'Photo', allowedTypes: IMAGE_TYPES, maxBytes: 4 * 1024 * 1024 });
+}
+
+function validateVoiceNote(value) {
+  return parseDataUrl(value, { label: 'Voice note', allowedTypes: AUDIO_TYPES, maxBytes: 3 * 1024 * 1024 });
+}
+
+module.exports = { validateLogo, validateAvatar, validateBusinessLicense, validatePaymentProof, validateChatImage, validateVoiceNote };

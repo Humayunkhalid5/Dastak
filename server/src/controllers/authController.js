@@ -314,7 +314,8 @@ exports.updateProfile = async (req, res) => {
   // "plan" is set by Dastak, never by the account holder.
   const updates = pick(req.body, ['name', 'phone', 'address', 'city', 'avatar']);
   if (Object.values(updates).some((value) => value !== undefined && typeof value !== 'string')) return res.status(400).json({ message: 'Some fields have an invalid format' });
-  const problem = (updates.name !== undefined ? personNameProblem(updates.name) : null) || phoneProblem(updates.phone)
+  // A phone saved before the 11-digit rule may be sent back unchanged.
+  const problem = (updates.name !== undefined && updates.name !== req.user.name ? personNameProblem(updates.name) : null) || (updates.phone !== req.user.phone ? phoneProblem(updates.phone) : null)
     || (updates.address && updates.address.length > 300 ? 'Address must be at most 300 characters' : null)
     || (updates.city && updates.city.length > 80 ? 'City must be at most 80 characters' : null);
   if (problem) return res.status(400).json({ message: problem });

@@ -19,6 +19,34 @@ const Verifier = ({ type }) => (type === 'HUMAN_ADMIN'
   ? <span className="badge badge-brand"><Icon name="person" />Human admin</span>
   : <span className="badge badge-info"><Icon name="smart_toy" />AI verifier</span>);
 
+// The same checks the server makes, shown while the admin types.
+function approveProblems(form, raast = {}) {
+  const amountText = String(form.receivedAmount ?? '').trim();
+  const amount = Number(amountText);
+  const due = Number(raast?.payableAmount ?? raast?.baseAmount ?? 0);
+  const base = Number(raast?.baseAmount ?? due);
+  const tid = String(form.tid || '').trim();
+  const note = String(form.note || '').trim();
+  const out = {};
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(amountText) || !(amount > 0)) out.amount = 'Enter the amount as a number, like 2713.20';
+  else if (amount + 0.009 < base) out.amount = `Less than the booking price of Rs. ${base.toFixed(2)}. Reject it instead`;
+  else if (due && amount > due * 2 + 1) out.amount = `Far more than the Rs. ${due.toFixed(2)} due. Check the amount`;
+  if (!tid) out.tid = 'Required: the TID from the bank alert or app';
+  else if (!/^[A-Za-z0-9-]{5,40}$/.test(tid)) out.tid = '5 to 40 letters, numbers or dashes';
+  out.differs = !out.amount && due > 0 && Math.abs(amount - due) > 0.009;
+  if (out.differs && note.length < 5) out.note = `The amount differs from the Rs. ${due.toFixed(2)} due. Say why you approve it`;
+  out.any = out.amount || out.tid || out.note;
+  return out;
+}
+
+function rejectProblem(form) {
+  const reason = String(form.reason || '').trim();
+  if (reason.length < 10 || !/\p{L}{3}/u.test(reason)) return 'Write a clear reason for the customer (at least 10 characters)';
+  return '';
+}
+
+const showErr = (message) => (message ? <small style={{ color: 'rgb(var(--danger))' }}>{message}</small> : null);
+
 function useNow(active) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!active) return undefined; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [active]);
@@ -48,7 +76,7 @@ export function PaymentChecks({ data, api, toast, reload }) {
     setBusy(true);
     try {
       if (action.kind === 'approve') {
-        const { entry } = await api(`/payment-checks/${action.booking._id}/approve`, { method: 'POST', body: JSON.stringify({ receivedAmount: Number(form.receivedAmount), tid: form.tid || undefined, note: form.note }) });
+        const { entry } = await api(`/payment-checks/${action.booking._id}/approve`, { method: 'POST', body: JSON.stringify({ receivedAmount: String(form.receivedAmount).trim(), tid: String(form.tid || '').trim(), note: String(form.note || '').trim() }) });
         toast(`${action.booking.reference} approved. Ledger ${entry.entryId}`);
       } else if (action.kind === 'reject') {
         await api(`/payment-checks/${action.booking._id}/reject`, { method: 'POST', body: JSON.stringify({ reason: form.reason }) });
@@ -131,20 +159,21 @@ export function PaymentChecks({ data, api, toast, reload }) {
         footer={<>
           <button type="button" className="btn btn-ghost" onClick={() => setAction(null)}>Cancel</button>
           <button type="button" className={`btn ${action?.kind === 'reject' ? 'btn-danger' : 'btn-success'}`}
-            disabled={busy || (action?.kind === 'reject' && String(form.reason || '').trim().length < 3) || (action?.kind === 'approve' && !(Number(form.receivedAmount) > 0)) || (action?.kind === 'attach' && !form.bookingId)}
+            disabled={busy || (action?.kind === 'reject' && Boolean(rejectProblem(form))) || (action?.kind === 'approve' && Boolean(approveProblems(form, action.booking.raast).any)) || (action?.kind === 'attach' && !form.bookingId)}
             onClick={submit}>{busy ? 'Working…' : action?.kind === 'approve' ? 'Approve payment' : action?.kind === 'reject' ? 'Reject payment' : 'Link alert'}</button>
         </>}
       >
         {action?.kind === 'approve' && (
           <div style={{ display: 'grid', gap: 12 }}>
-            <label className="field"><span className="label">Amount received (Rs.)</span><input className="input" type="number" step="0.01" min="0" value={form.receivedAmount} onChange={(event) => setForm({ ...form, receivedAmount: event.target.value })} /></label>
-            <label className="field"><span className="label">Transaction ID (TID)</span><input className="input mono" value={form.tid} maxLength={40} onChange={(event) => setForm({ ...form, tid: event.target.value })} placeholder="From the bank alert or the customer" /></label>
-            <label className="field"><span className="label">Note (optional)</span><input className="input" value={form.note} maxLength={300} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="e.g. Checked in the HBL app" /></label>
+            <p className="subtle" style={{ margin: 0 }}>Amount due: <b className="num">{pkr(action.booking.raast?.payableAmount)}</b></p>
+            <label className="field"><span className="label">Amount received (Rs.)</span><input className="input" inputMode="decimal" value={form.receivedAmount} onChange={(event) => setForm({ ...form, receivedAmount: event.target.value.replace(/[^\d.]/g, '').slice(0, 11) })} />{showErr(approveProblems(form, action.booking.raast).amount)}</label>
+            <label className="field"><span className="label">Transaction ID (TID)</span><input className="input mono" value={form.tid} maxLength={40} onChange={(event) => setForm({ ...form, tid: event.target.value.replace(/[^A-Za-z0-9-]/g, '') })} placeholder="From the bank alert or the customer" />{showErr(approveProblems(form, action.booking.raast).tid)}</label>
+            <label className="field"><span className="label">{approveProblems(form, action.booking.raast).differs ? 'Note (required: why approve a different amount?)' : 'Note (optional)'}</span><input className="input" value={form.note} maxLength={300} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="e.g. Checked in the HBL app" />{showErr(approveProblems(form, action.booking.raast).note)}</label>
             {action.booking.raast?.transcript?.rawTranscript && <pre className="transcript">{action.booking.raast.transcript.rawTranscript}</pre>}
           </div>
         )}
         {action?.kind === 'reject' && (
-          <label className="field"><span className="label">Reason the customer will see</span><textarea className="textarea" value={form.reason} maxLength={500} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="e.g. No money arrived for this amount" /></label>
+          <label className="field"><span className="label">Reason the customer will see</span><textarea className="textarea" value={form.reason} maxLength={300} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="e.g. No money arrived for this amount" />{showErr(rejectProblem(form))}</label>
         )}
         {action?.kind === 'attach' && (
           <div style={{ display: 'grid', gap: 12 }}>

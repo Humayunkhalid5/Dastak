@@ -62,7 +62,7 @@ function Register() {
           </label>
           <label className="field">
             <span className="label">{t('register.phone')}</span>
-            <input className="input" type="tel" autoComplete="tel" required placeholder="+92 300 1234567" value={form.phone} onChange={update('phone')} />
+            <input className="input" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={11} pattern="0[0-9]{10}" placeholder="03001234567" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value.replace(/\D/g, '').slice(0, 11) }))} />
           </label>
         </div>
         <label className="field">

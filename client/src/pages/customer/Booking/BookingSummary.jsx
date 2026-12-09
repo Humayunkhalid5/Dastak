@@ -7,7 +7,7 @@ import { useFeedback } from '../../../hooks/useFeedback';
 import { useAuth } from '../../../hooks/useAuth';
 import { Alert, LifecycleRail, Spinner } from '../../../components/ui';
 import { formatCurrency } from '../../../utils/helpers';
-import { readDraft, clearDraft, totals, slotLabel } from './bookingDraft';
+import { readDraft, clearDraft, totals, totalsFor, slotLabel } from './bookingDraft';
 import { fulfillmentOf } from '../../../constants/fulfillment';
 
 const METHODS = [
@@ -48,9 +48,11 @@ function BookingSummary() {
   const mode = draft.fulfillment || 'onsite';
   const way = fulfillmentOf(mode);
   const isOrder = mode === 'delivery' || mode === 'pickup';
-  const sum = totals(draft.servicePrice, materials, { quantity: draft.quantity || 1, fee: draft.deliveryFee || 0 });
-  const when = new Date(`${draft.date}T${draft.time}:00`);
-  const whenLabel = Number.isNaN(when.getTime()) ? 'Not scheduled' : `${when.toLocaleDateString('en-PK', { weekday: 'long', day: 'numeric', month: 'long' })} · ${way.whenLabel.toLowerCase()} around ${slotLabel(draft.time)}`;
+  // Drafts from before several services per booking have no lines: treat the one service as a line.
+  const lines = draft.lines?.length ? draft.lines : [{ type: 'service', name: draft.service, qty: draft.quantity || 1, price: draft.servicePrice, total: (Number(draft.servicePrice) || 0) * (draft.quantity || 1) }];
+  const sum = draft.lines?.length ? totalsFor(lines, materials, { fee: draft.deliveryFee || 0 }) : totals(draft.servicePrice, materials, { quantity: draft.quantity || 1, fee: draft.deliveryFee || 0 });
+  const when = draft.urgent ? new Date() : new Date(`${draft.date}T${draft.time}:00`);
+  const whenLabel = draft.urgent ? 'Urgent: as soon as possible' : Number.isNaN(when.getTime()) ? 'Not scheduled' : `${when.toLocaleDateString('en-PK', { weekday: 'long', day: 'numeric', month: 'long' })} · ${way.whenLabel.toLowerCase()} around ${slotLabel(draft.time)}`;
 
   const confirm = async () => {
     setSubmitting(true);
@@ -58,11 +60,14 @@ function BookingSummary() {
     try {
       const { booking } = await api.post('/bookings', {
         companyId: draft.companyId,
-        serviceName: draft.service,
+        ...(draft.lines?.length
+          ? { items: draft.lines.map((line) => (line.type === 'offer' ? { offerId: line.offerId } : { serviceId: line.serviceId, quantity: line.qty })) }
+          : { serviceName: draft.service, quantity: draft.quantity || 1 }),
         fulfillment: mode,
-        quantity: draft.quantity || 1,
-        materials: materials.map((item) => ({ name: item.name, quantity: item.qty, unitPrice: item.price })),
+        // Extras by id; the business's own prices apply.
+        addOns: materials.filter((item) => item.inventoryId).map((item) => ({ inventoryId: item.inventoryId, quantity: item.qty })),
         paymentMethod: method,
+        urgent: Boolean(draft.urgent),
         scheduledAt: when.toISOString(),
         location: way.needsAddress ? draft.serviceLocation?.address : undefined,
         coordinates: way.needsAddress && draft.serviceLocation?.lat ? { lat: draft.serviceLocation.lat, lng: draft.serviceLocation.lng } : undefined,
@@ -101,10 +106,12 @@ function BookingSummary() {
           </div>
           <div className="divide-y divide-line">
             <Row icon="storefront" label="Business">{draft.companyName}</Row>
-            <Row icon={draft.serviceKind === 'product' ? 'inventory_2' : 'handyman'} label={draft.serviceKind === 'product' ? 'Item' : 'Service'}>{(draft.quantity || 1) > 1 ? `${draft.quantity} × ` : ''}{draft.service}</Row>
+            <Row icon={draft.serviceKind === 'product' ? 'inventory_2' : 'handyman'} label={lines.length > 1 ? `${lines.length} items` : draft.serviceKind === 'product' ? 'Item' : 'Service'}>
+              {lines.map((line) => <span key={line.offerId || line.serviceId || line.name} className="block">{line.type !== 'offer' && line.qty > 1 ? `${line.qty} × ` : ''}{line.name}{line.type === 'offer' && <span className="badge badge-brand ml-1.5 align-middle">Special offer</span>}</span>)}
+            </Row>
             <Row icon={way.icon} label="How">{way.label}</Row>
             <Row icon="location_on" label={way.addressLabel}>{way.needsAddress ? <>{draft.serviceLocation?.address}{draft.serviceLocation?.lat && <span className="badge badge-success ml-2 align-middle">Exact location</span>}</> : mode === 'remote' ? 'Online, details in chat' : `${draft.companyName}${draft.businessLocation ? ` · ${draft.businessLocation}` : ''}`}</Row>
-            <Row icon="event" label="When">{whenLabel}</Row>
+            <Row icon={draft.urgent ? 'bolt' : 'event'} label="When">{whenLabel}{draft.urgent && <span className="badge badge-danger ml-2 align-middle">Urgent</span>}</Row>
             {draft.problemDetails && <Row icon="notes" label="Your notes"><p className="whitespace-pre-line font-normal text-muted">{draft.problemDetails}</p></Row>}
           </div>
         </section>
@@ -142,9 +149,9 @@ function BookingSummary() {
       <aside className="card overflow-hidden lg:sticky lg:top-24">
         <div className="border-b border-line p-5"><h2 className="card-title">Price summary</h2></div>
         <dl className="grid gap-2.5 p-5 text-[13.5px]">
-          <div className="flex justify-between gap-3"><dt className="text-muted">{(draft.quantity || 1) > 1 ? `${draft.quantity} × ` : ''}{draft.service}</dt><dd className="font-medium tabular-nums">{formatCurrency(sum.service)}</dd></div>
+          {lines.map((line) => <div key={line.offerId || line.serviceId || line.name} className="flex justify-between gap-3"><dt className="text-muted">{line.type !== 'offer' && line.qty > 1 ? `${line.qty} × ` : ''}{line.name}</dt><dd className="font-medium tabular-nums">{formatCurrency(line.total)}</dd></div>)}
           {materials.map((item) => <div key={item.id || item.name} className="flex justify-between gap-3"><dt className="truncate text-muted">{item.name} × {item.qty}</dt><dd className="font-medium tabular-nums">{formatCurrency(item.qty * item.price)}</dd></div>)}
-          <div className="flex justify-between gap-3"><dt className="text-muted">Tax (8.5%)</dt><dd className="font-medium tabular-nums">{formatCurrency(sum.tax)}</dd></div>
+          {sum.tax > 0 && <div className="flex justify-between gap-3"><dt className="text-muted">Tax</dt><dd className="font-medium tabular-nums">{formatCurrency(sum.tax)}</dd></div>}
           {mode === 'delivery' && <div className="flex justify-between gap-3"><dt className="text-muted">Delivery</dt><dd className="font-medium tabular-nums">{sum.fee ? formatCurrency(sum.fee) : 'Free'}</dd></div>}
           <div className="divider my-1" />
           <div className="flex items-baseline justify-between gap-3"><dt className="font-semibold">Total</dt><dd className="text-[22px] font-bold tabular-nums">{formatCurrency(sum.total)}</dd></div>

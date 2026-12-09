@@ -43,7 +43,7 @@ export default function useBookingActions() {
     },
     cancel: async (booking) => {
       const isOrder = ['delivery', 'pickup'].includes(bookingFulfillment(booking));
-      const reason = await prompt({ title: `${isOrder ? 'Decline or cancel' : 'Cancel'} ${booking.reference}?`, message: 'The customer sees this reason on their booking.', label: 'Reason', placeholder: isOrder ? 'e.g. This item is out of stock today' : 'e.g. No staff available in this area today', confirmLabel: isOrder ? 'Cancel order' : 'Cancel booking', tone: 'danger', multiline: true });
+      const reason = await prompt({ title: `${isOrder ? 'Decline or cancel' : 'Cancel'} ${booking.reference}?`, message: 'The customer sees this reason on their booking.', label: 'Reason', placeholder: isOrder ? 'e.g. This item is out of stock today' : 'e.g. No staff available in this area today', confirmLabel: isOrder ? 'Cancel order' : 'Cancel booking', tone: 'danger', multiline: true, minLength: 5, maxLength: 500 });
       return reason && run(booking._id, () => api.put(`/bookings/${booking._id}`, { status: 'Cancelled', reason }), `${booking.reference} cancelled`);
     },
   };

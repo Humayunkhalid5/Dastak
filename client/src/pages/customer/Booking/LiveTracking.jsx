@@ -35,7 +35,7 @@ const EXPLAIN = {
 function LiveTracking() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { confirm, toast } = useFeedback();
+  const { prompt, toast } = useFeedback();
   const { socket, connected } = useRealtime();
   const bookingId = location.state?.bookingId || new URLSearchParams(location.search).get('bookingId') || '';
   const key = bookingId ? `/bookings/${bookingId}/tracking` : null;
@@ -92,11 +92,11 @@ function LiveTracking() {
 
   const cancel = async () => {
     const noun = isOrder ? 'order' : 'booking';
-    const ok = await confirm({ title: `Cancel this ${noun}?`, message: 'The business is notified straight away. You can book again at any time.', confirmLabel: `Cancel ${noun}`, cancelLabel: `Keep ${noun}`, tone: 'danger' });
-    if (!ok) return;
+    const reason = await prompt({ title: `Cancel this ${noun}?`, message: 'Tell the business why. They see your reason straight away.', label: 'Reason for cancelling', placeholder: 'e.g. I found a time that suits me better', confirmLabel: `Cancel ${noun}`, cancelLabel: `Keep ${noun}`, tone: 'danger', multiline: true, minLength: 5, maxLength: 500 });
+    if (!reason) return;
     setCancelling(true);
     try {
-      await api.patch(`/bookings/${bookingId}`, { status: 'Cancelled', reason: 'Cancelled by customer' });
+      await api.patch(`/bookings/${bookingId}`, { status: 'Cancelled', reason });
       toast.success(`${isOrder ? 'Order' : 'Booking'} cancelled.`);
       refresh();
     } catch (requestError) { toast.error(requestError.message); }

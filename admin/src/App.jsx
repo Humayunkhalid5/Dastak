@@ -34,7 +34,7 @@ const SECTIONS = [
     ['ai', 'smart_toy', 'AI console'],
   ]],
   ['System', [
-    ['health', 'monitor_heart', 'System health'],
+    ['health', 'monitor_heart', 'System traffic'],
     ['reports', 'lab_profile', 'Reports'],
     ['settings', 'shield_person', 'Security settings'],
   ]],
@@ -55,13 +55,13 @@ const DESCRIPTIONS = {
   reviews: 'Published customer feedback',
   users: 'Customer and company accounts',
   support: 'Messages from the public contact form and users',
-  health: 'Database, API and live-update status',
+  health: 'API requests, errors and live connections in the last hour',
   reports: 'Platform KPIs and full data exports',
   settings: 'Your Super Admin sign-in identity',
   ai: 'Assistant usage, plans, safety review and the platform AI switch',
 };
 const IDS = new Set(FLAT.map(([id]) => id));
-const ENDPOINT = { overview: '/overview', health: '/overview', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', payouts: '/payouts', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
+const ENDPOINT = { overview: '/overview', health: '/traffic', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', payouts: '/payouts', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
 const TOKEN_KEY = 'dastak-admin-token';
 const store = (method, key, value) => { try { return method === 'get' ? localStorage.getItem(key) : method === 'set' ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return null; } };
 
@@ -395,8 +395,8 @@ function Bookings({ data }) {
       headers={['Reference', 'Company', 'Customer', 'Service', 'Status', 'Amount', 'Scheduled']}
       rows={(data.bookings || []).filter((booking) => booking.serviceSnapshot?.category !== 'Inquiry')}
       searchKeys={(booking) => [booking.reference, booking.company?.name, booking.customer?.name, booking.customerName, booking.serviceSnapshot?.name, booking.status]}
-      actions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('jobs', data.bookings, [['Reference', (r) => r.reference], ['Company', (r) => r.company?.name], ['Customer', (r) => r.customer?.name || r.customerName], ['Service', (r) => r.serviceSnapshot?.name], ['Status', (r) => r.status], ['Amount', (r) => r.pricing?.finalTotal], ['Scheduled', (r) => r.scheduledAt]])}><Icon name="download" />Export</button>}
-      renderRow={(booking) => <tr key={booking._id}><td className="mono">{booking.reference}</td><td>{booking.company?.name}</td><td>{booking.customer?.name || booking.customerName}<small>{booking.customer?.email}</small></td><td>{booking.serviceSnapshot?.name}</td><td><Status value={booking.status} /></td><td className="num">{money(booking.pricing?.finalTotal)}</td><td className="date">{date(booking.scheduledAt)}</td></tr>}
+      actions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('jobs', data.bookings, [['Reference', (r) => r.reference], ['Company', (r) => r.company?.name], ['Customer', (r) => r.customer?.name || r.customerName], ['Service', (r) => r.serviceSnapshot?.name], ['Status', (r) => r.status], ['Cancellation reason', (r) => r.cancellationReason || ''], ['Urgent', (r) => (r.urgent ? 'yes' : '')], ['Amount', (r) => r.pricing?.finalTotal], ['Scheduled', (r) => r.scheduledAt]])}><Icon name="download" />Export</button>}
+      renderRow={(booking) => <tr key={booking._id}><td className="mono">{booking.reference}{booking.urgent && <small><span className="badge badge-danger">Urgent</span></small>}</td><td>{booking.company?.name}</td><td>{booking.customer?.name || booking.customerName}<small>{booking.customer?.email}</small></td><td>{booking.items?.length > 1 ? booking.items.map((item) => `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}`).join(', ') : booking.serviceSnapshot?.name}</td><td><Status value={booking.status} />{booking.status === 'Cancelled' && booking.cancellationReason && <small style={{ maxWidth: 260, whiteSpace: 'normal' }}>{booking.cancelledBy === 'customer' ? 'Customer' : booking.cancelledBy === 'company' ? 'Business' : 'Reason'}: {booking.cancellationReason}</small>}</td><td className="num">{money(booking.pricing?.finalTotal)}</td><td className="date">{date(booking.scheduledAt)}</td></tr>}
     />
   );
 }
@@ -555,41 +555,47 @@ const duration = (seconds = 0) => {
   return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 };
 
-function Health({ data, connected }) {
-  const mongoOk = data.mongo?.state === 'connected';
-  const system = data.system || {};
-  const metrics = data.metrics || {};
-  const [latency, setLatency] = useState(null);
-  // Round-trip time of an authenticated API call, re-measured every 15 seconds.
+// System traffic: requests per minute over the last hour, errors, response
+// time, the busiest routes and live connections. Refreshes every 10 seconds.
+function Health({ data: initial }) {
+  const [data, setData] = useState(initial);
   useEffect(() => {
     let active = true;
-    const ping = async () => {
-      const started = performance.now();
-      try { await api('/auth/me'); if (active) setLatency(Math.round(performance.now() - started)); } catch { if (active) setLatency(-1); }
-    };
-    ping();
-    const id = window.setInterval(ping, 15000);
+    const load = async () => { try { const next = await api('/traffic'); if (active) setData(next); } catch { /* keep the last numbers */ } };
+    const id = window.setInterval(load, 10000);
     return () => { active = false; window.clearInterval(id); };
   }, []);
-  const apiOk = latency !== -1;
+  const hour = data?.lastHour || {};
+  const perMinute = data?.perMinute || [];
+  const peak = Math.max(1, ...perMinute.map((row) => row.requests));
+  const errorRate = hour.requests ? Math.round((hour.errors / hour.requests) * 1000) / 10 : 0;
   return (
     <>
-      <div className="grid-3">
-        <section className={`card health ${mongoOk ? '' : 'bad'}`}><Icon name="database" fill /><h2>Database</h2><b>{mongoOk ? 'Connected' : data.mongo?.state || 'Unknown'}</b><span className="subtle">MongoDB · {data.mongo?.database || '—'}</span></section>
-        <section className={`card health ${apiOk ? '' : 'bad'}`}><Icon name="api" fill /><h2>API</h2><b>{!apiOk ? 'Not responding' : latency === null ? 'Checking…' : `${latency} ms`}</b><span className="subtle">Authenticated round trip, checked every 15s</span></section>
-        <section className={`card health ${connected ? '' : 'bad'}`}><Icon name="sensors" fill /><h2>Live updates</h2><b>{connected ? 'Streaming' : 'Reconnecting'}</b><span className="subtle">Socket.IO channel for this console</span></section>
+      <div className="metrics" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+        <Metric icon="speed" label="Requests last minute" value={(data?.lastMinute || 0).toLocaleString()} hint="API calls" />
+        <Metric icon="timeline" label="Requests last hour" value={(hour.requests || 0).toLocaleString()} hint={`Average ${hour.averageMs || 0} ms`} tone="info" />
+        <Metric icon="error" label="Server errors" value={(hour.errors || 0).toLocaleString()} hint={`${errorRate}% of requests in the last hour`} tone={hour.errors ? 'warning' : 'success'} />
+        <Metric icon="sensors" label="Live connections" value={(data?.liveConnections || 0).toLocaleString()} hint="Open app and console windows" tone="success" />
       </div>
       <section className="card">
-        <header className="card-header"><div><h2>Server</h2><p>Snapshot taken when this section was loaded</p></div></header>
-        <dl className="facts">
-          <div><dt>Uptime</dt><dd>{duration(system.uptimeSeconds)}</dd></div>
-          <div><dt>Memory in use</dt><dd>{system.memoryMb ? `${system.memoryMb} MB` : '—'}</dd></div>
-          <div><dt>Runtime</dt><dd>Node.js {String(system.node || '').replace(/^v/, '') || '—'}</dd></div>
-          <div><dt>Environment</dt><dd style={{ textTransform: 'capitalize' }}>{system.environment || '—'}</dd></div>
-          <div><dt>Staff active now</dt><dd>{metrics.activeTechnicians || 0}</dd></div>
-          <div><dt>Open support tickets</dt><dd>{metrics.openSupport || 0}</dd></div>
-        </dl>
+        <header className="card-header"><div><h2>Requests per minute</h2><p>Last 60 minutes on this server, updated every 10 seconds</p></div></header>
+        <div role="img" aria-label="Requests per minute for the last hour" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 140, padding: '8px 20px 16px' }}>
+          {perMinute.map((row) => (
+            <div key={row.at} title={`${new Date(row.at).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}: ${row.requests} requests${row.errors ? `, ${row.errors} errors` : ''}`}
+              style={{ flex: 1, minWidth: 2, height: `${Math.max(2, (row.requests / peak) * 100)}%`, borderRadius: 2, background: row.errors ? 'rgb(var(--danger))' : 'rgb(var(--brand))', opacity: row.requests ? 1 : 0.25 }} />
+          ))}
+        </div>
       </section>
+      <DataTable
+        title="Busiest routes"
+        subtitle="Last hour"
+        headers={['Route', 'Requests']}
+        rows={data?.topRoutes || []}
+        searchKeys={(row) => [row.route]}
+        empty="No traffic yet."
+        emptyIcon="timeline"
+        renderRow={(row) => <tr key={row.route}><td className="mono">{row.route}</td><td className="num">{row.count.toLocaleString()}</td></tr>}
+      />
     </>
   );
 }
@@ -836,7 +842,7 @@ function Console({ user, setUser }) {
       case 'ai': return <AiConsole data={data} api={api} toast={toast} reload={() => load('ai', true)} />;
       case 'trust': return <Trust data={data} api={api} toast={toast} reload={() => load('trust', true)} />;
       case 'billing': return <Billing data={data} api={api} download={downloadFile} toast={toast} reload={() => load('billing', true)} />;
-      case 'health': return <Health data={data} connected={connected} />;
+      case 'health': return <Health data={data} />;
       case 'settings': return <Settings user={user} onUpdate={setUser} />;
       default: return null;
     }

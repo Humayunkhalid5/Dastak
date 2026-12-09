@@ -39,12 +39,14 @@ test('emails must be real-looking addresses', () => {
 
 test('names: letters (any script) only for people; no markup or @ anywhere', () => {
   for (const name of ['@123', 'A', '12345', '<script>', 'Ali123', 'admin@x.com', '']) assert.ok(personNameProblem(name), name);
-  for (const name of ['Sara Khan', 'سارہ خان', "O'Neil-Smith", 'Muhammad Ali Jr.']) assert.equal(personNameProblem(name), null, name);
+  for (const name of ['Sara Khan', 'سارہ خان', 'Muhammad Ali']) assert.equal(personNameProblem(name), null, name);
+  // Only letters and single spaces (the business's rule).
+  for (const name of ["O'Neil", 'Ali-Khan', 'Ali Jr.', 'Ali_Khan']) assert.ok(personNameProblem(name), name);
   for (const name of ['<b>x</b>', '123', '@shop', '{{evil}}']) assert.ok(businessNameProblem(name), name);
   for (const name of ['A&B Traders', '7-Eleven Lahore', 'Karachi Biryani House']) assert.equal(businessNameProblem(name), null, name);
-  assert.equal(phoneProblem('0300 1234567'), null);
-  assert.equal(phoneProblem('+92 300 1234567'), null);
-  assert.ok(phoneProblem('call me'));
+  // Exactly 11 digits and nothing else.
+  assert.equal(phoneProblem('03001234567'), null);
+  for (const phone of ['0300 1234567', '+92 300 1234567', '0300-1234567', '0300123456', '030012345678', 'call me']) assert.ok(phoneProblem(phone), phone);
 });
 
 test('the browser copies of the rules match the server', () => {
@@ -87,7 +89,7 @@ let M = {};
 test.before(async () => {
   try { await mongoose.connect(uri, { serverSelectionTimeoutMS: 1500 }); } catch { available = false; return; }
   await mongoose.connection.dropDatabase();
-  for (const name of ['User', 'Company', 'Booking']) M[name] = require(`../src/models/${name}`);
+  for (const name of ['User', 'Company', 'Booking', 'Notification']) M[name] = require(`../src/models/${name}`);
   server = require('../src/app').listen(0);
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
@@ -106,7 +108,7 @@ const call = async (route, { method = 'GET', body, token } = {}) => {
 
 test('sign-up enforces the rules; sign-in cannot be bypassed with operators', async (t) => {
   if (!available) { t.skip('MongoDB is not running'); return; }
-  const good = { name: 'Sara Khan', email: 'sara@security.test', password: 'Monsoon-Kite-42', phone: '0300 1234567', address: 'House 1, DHA Lahore', role: 'customer' };
+  const good = { name: 'Sara Khan', email: 'sara@security.test', password: 'Monsoon-Kite-42', phone: '03001234567', address: 'House 1, DHA Lahore', role: 'customer' };
   for (const [field, value] of [['password', '@123'], ['password', 'Ab!1234'], ['password', 'abcdefg!'], ['password', 'ABCDEFG!'], ['password', 'Abcdefgh'], ['password', 'Abcd1234'], ['name', '@123'], ['name', '<img src=x onerror=alert(1)>'], ['email', 'user@123'], ['phone', 'not a phone']]) {
     const response = await call('/auth/register', { method: 'POST', body: { ...good, [field]: value } });
     assert.equal(response.status, 400, `${field}=${value} → ${response.status}`);
@@ -211,6 +213,61 @@ test('a customer cannot change the bill: no materials, prices or odd quantities 
   assert.equal(booking.materials.length, 0);
   assert.equal(booking.quantity, 1);
   assert.equal(booking.pricing.serviceTotal, 2500);
-  assert.ok(booking.pricing.finalTotal > 2500);
+  assert.equal(booking.pricing.tax, 0, 'no tax is added');
+  assert.equal(booking.pricing.finalTotal, 2500);
   assert.equal(booking.tracking?.destination?.lat, undefined, 'impossible coordinates are ignored');
+});
+
+test('several services, a special offer from chat, urgent, and a cancellation reason', async (t) => {
+  if (!available) { t.skip('MongoDB is not running'); return; }
+  const company = await M.Company.findOne({ slug: 'secure-plumbing' });
+  const Service = require('../src/models/Service');
+  const metre = await Service.create({ company: company._id, serviceId: 'SRV-SEC-2', name: 'Road marking', category: 'Roads', price: 1200, unit: 'per metre', status: 'Active' });
+  const fixed = await Service.findOne({ company: company._id, name: 'Pipe repair' });
+  const customer = await call('/auth/login', { method: 'POST', body: { email: 'sara@security.test', password: 'Monsoon-Kite-42' } });
+  const token = customer.data.token;
+  const owner = await M.User.findByIdAndUpdate(company.owner, { company: company._id }, { new: true });
+  const { getJwtSecret } = require('../src/config/security');
+  const companyToken = owner ? require('jsonwebtoken').sign({ sub: String(owner._id), role: owner.role, sv: owner.sessionVersion }, getJwtSecret(), { expiresIn: '5m' }) : null;
+  const base = { companyId: String(company._id), fulfillment: 'onsite', location: 'House 1, DHA Lahore' };
+
+  // Two services in one booking; a per-metre service takes a quantity, a fixed one stays at 1.
+  const multi = await call('/bookings', { method: 'POST', token, body: { ...base, scheduledAt: new Date(Date.now() + 86400000).toISOString(), items: [{ serviceId: String(metre._id), quantity: 3 }, { serviceId: String(fixed._id), quantity: 9 }] } });
+  assert.equal(multi.status, 201, JSON.stringify(multi.data));
+  assert.equal(multi.data.booking.items.length, 2);
+  assert.equal(multi.data.booking.pricing.serviceTotal, 3 * 1200 + 2500);
+  assert.match(multi.data.booking.serviceSnapshot.name, /\+ 1 more/);
+
+  // Urgent: booked for now.
+  const urgent = await call('/bookings', { method: 'POST', token, body: { ...base, urgent: true, items: [{ serviceId: String(fixed._id) }] } });
+  assert.equal(urgent.status, 201, JSON.stringify(urgent.data));
+  assert.equal(urgent.data.booking.urgent, true);
+  assert.ok(Math.abs(new Date(urgent.data.booking.scheduledAt).getTime() - Date.now()) < 60_000);
+
+  // A special offer: only the customer it was made for can book it, once, at its exact price.
+  const conversation = multi.data.booking._id;
+  if (companyToken) {
+    const bad = await call('/company/offers', { method: 'POST', token: companyToken, body: { conversationId: conversation, title: 'x', price: '-5' } });
+    assert.equal(bad.status, 400, JSON.stringify(bad.data));
+    const made = await call('/company/offers', { method: 'POST', token: companyToken, body: { conversationId: conversation, title: 'Road marking, 1 metre only', details: 'White paint', quantity: 1, unit: 'metre', price: '950.50' } });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const mine = await call(`/offers?companyId=${company._id}`, { token });
+    assert.ok(mine.data.offers.some((offer) => offer._id === made.data.offer._id));
+    const booked = await call('/bookings', { method: 'POST', token, body: { ...base, urgent: true, items: [{ offerId: made.data.offer._id }] } });
+    assert.equal(booked.status, 201, JSON.stringify(booked.data));
+    assert.equal(booked.data.booking.pricing.finalTotal, 950.5);
+    if (booked.data.payment) assert.ok(booked.data.payment.baseAmount === 950.5);
+    const again = await call('/bookings', { method: 'POST', token, body: { ...base, urgent: true, items: [{ offerId: made.data.offer._id }] } });
+    assert.equal(again.status, 409, 'an offer is booked only once');
+  }
+
+  // Cancelling needs a real reason; it is stored with who cancelled.
+  const noReason = await call(`/bookings/${multi.data.booking._id}`, { method: 'PATCH', token, body: { status: 'Cancelled' } });
+  assert.equal(noReason.status, 400);
+  const cancelled = await call(`/bookings/${multi.data.booking._id}`, { method: 'PATCH', token, body: { status: 'Cancelled', reason: 'Found a closer business' } });
+  assert.equal(cancelled.status, 200, JSON.stringify(cancelled.data));
+  const stored = await M.Booking.findById(multi.data.booking._id).lean();
+  assert.equal(stored.cancellationReason, 'Found a closer business');
+  assert.equal(stored.cancelledBy, 'customer');
+  assert.ok(await M.Notification.exists({ recipientCompany: company._id, message: /Found a closer business/ }), 'the business is told the reason');
 });

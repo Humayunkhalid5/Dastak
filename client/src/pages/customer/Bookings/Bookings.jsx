@@ -23,7 +23,7 @@ function Bookings() {
   usePageChrome({
     title: 'My bookings',
     subtitle: 'Follow active jobs, get invoices and rate completed work.',
-    actions: <button type="button" className="btn btn-primary" onClick={() => navigate(ROUTES.companies)}><span className="material-symbols-outlined">add</span>New booking</button>,
+    actions: <button type="button" className="btn btn-primary" onClick={() => navigate(ROUTES.customizeBooking, { state: { pick: true } })}><span className="material-symbols-outlined">add</span>New booking</button>,
   });
 
   const all = useMemo(() => (data?.bookings || []).filter((booking) => booking.serviceSnapshot?.category !== 'Inquiry'), [data]);

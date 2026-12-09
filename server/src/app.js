@@ -39,6 +39,8 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
+// Requests per minute for the Super Admin's System traffic page.
+app.use(require('./observability/traffic').middleware);
 // One JSON log line per request, tagged with the request id above.
 app.use(require('pino-http')({
   logger,

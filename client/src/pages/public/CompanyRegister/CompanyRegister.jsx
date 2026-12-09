@@ -212,7 +212,7 @@ function CompanyRegister() {
             <label className="field"><span className="label">Owner full name</span><input className="input" required maxLength={80} autoComplete="name" value={form.ownerName} onChange={update('ownerName')} placeholder="Full name" /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="field"><span className="label">Work email</span><input className="input" type="email" required autoComplete="email" value={form.email} onChange={update('email')} placeholder="owner@company.pk" /></label>
-              <label className="field"><span className="label">Phone</span><input className="input" type="tel" required autoComplete="tel" value={form.phone} onChange={update('phone')} placeholder="+92 300 1234567" /></label>
+              <label className="field"><span className="label">Phone</span><input className="input" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={11} pattern="0[0-9]{10}" placeholder="03001234567" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value.replace(/\D/g, '').slice(0, 11) }))} /></label>
             </div>
             <label className="field">
               <span className="label">Password</span>

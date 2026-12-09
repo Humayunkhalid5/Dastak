@@ -245,15 +245,32 @@ test('Super Admin approves and rejects; ledger search and filters', async (t) =>
     assert.equal(queue.status, 200);
     assert.ok(queue.body.bookings.some((b) => String(b._id) === String(fx.proofOnly)));
     assert.equal(queue.body.unmatched.length, 1);
-    const approved = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { note: 'Checked in the bank app' });
+    const target = queue.body.bookings.find((b) => String(b._id) === String(fx.proofOnly));
+    const due = target.raast.payableAmount;
+    // Every approval needs the amount actually seen and a valid TID.
+    for (const [body, pattern] of [
+      [{ tid: 'ABC12345' }, /amount/i],
+      [{ receivedAmount: 'abc', tid: 'ABC12345' }, /amount/i],
+      [{ receivedAmount: due }, /TID/],
+      [{ receivedAmount: due, tid: 'x' }, /TID/],
+      [{ receivedAmount: 1, tid: 'ABC12345' }, /less than/i],
+      [{ receivedAmount: due + 5, tid: 'ABC12345' }, /note/i],
+    ]) {
+      const refused = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, body);
+      assert.ok([400, 409].includes(refused.status), JSON.stringify(body));
+      assert.match(refused.body.message, pattern);
+    }
+    const approved = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC12345', note: 'Checked in the bank app' });
     assert.equal(approved.status, 200, JSON.stringify(approved.body));
     assert.equal(approved.body.entry.verifiedBy, 'HUMAN_ADMIN (admin@raast.test)');
     assert.equal(approved.body.entry.tid, 'ABC12345');
-    const twice = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, {});
+    const twice = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC99999' });
     assert.equal(twice.status, 409);
 
     const toReject = (await book(base, fx.customer)).body.booking._id;
-    const rejected = await call(base, fx.admin, 'POST', `/admin/payment-checks/${toReject}/reject`, { reason: 'No money arrived' });
+    const vague = await call(base, fx.admin, 'POST', `/admin/payment-checks/${toReject}/reject`, { reason: 'no' });
+    assert.equal(vague.status, 400);
+    const rejected = await call(base, fx.admin, 'POST', `/admin/payment-checks/${toReject}/reject`, { reason: 'No money arrived for this amount' });
     assert.equal(rejected.status, 200);
     const renewed = await call(base, fx.customer, 'POST', `/bookings/${toReject}/payment/renew`);
     assert.equal(renewed.status, 200);

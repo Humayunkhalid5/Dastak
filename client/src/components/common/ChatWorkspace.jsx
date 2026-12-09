@@ -6,6 +6,8 @@ import { useFeedback } from '../../hooks/useFeedback';
 import { Avatar, EmptyState, Skeleton, StatusBadge, Spinner } from '../ui';
 import { AiBanner, AiChip, AiMessageTools, BookingDraftCard, ChatSummary } from './ChatAiParts';
 import AiText from './AiText';
+import { Attachment, OfferCard, OfferModal, VoiceRecorder } from './ChatMediaParts';
+import { compressImage } from '../../utils/media';
 
 const CONVERSATIONS = '/chats/conversations';
 
@@ -33,6 +35,7 @@ function shortTime(value) {
  */
 export default function ChatWorkspace({ role, resolveInitial, preparing = false, emptyAction }) {
   const { data, loading, error } = useLiveQuery(CONVERSATIONS, { events: ['chat:message', 'booking:created', 'booking:updated'] });
+
   const conversations = useMemo(() => data?.conversations || [], [data]);
   const [activeId, setActiveId] = useState('');
   const [mobileThread, setMobileThread] = useState(false);
@@ -45,6 +48,8 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
   const [suggesting, setSuggesting] = useState(false);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const photoRef = useRef(null);
+  const [offerOpen, setOfferOpen] = useState(false);
   const lastTypingPing = useRef(0);
   const { socket } = useRealtime() || {};
   const { toast } = useFeedback();
@@ -62,6 +67,8 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
   const messagesKey = activeId ? `/chats/${activeId}/messages` : null;
   const { data: thread, loading: threadLoading } = useLiveQuery(messagesKey, { events: [], keepPrevious: false });
   const messages = thread?.messages || [];
+  // An offer was booked or withdrawn: refresh the open thread so its card shows that.
+  useLiveEvent('offer:updated', () => { if (messagesKey) revalidate(messagesKey); });
   const aiStateKey = activeId ? `/chats/${activeId}/ai-state` : null;
   const { data: aiData } = useLiveQuery(aiStateKey, { events: ['ai:state', 'ai:handoff'], keepPrevious: false });
   const aiState = aiData?.state;
@@ -127,6 +134,8 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
     }
   };
 
+  const append = (message) => setQueryData(messagesKey, (current) => (current && !current.messages.some((item) => item._id === message._id) ? { ...current, messages: [...current.messages, message] } : current));
+
   const send = async (event) => {
     event.preventDefault();
     const value = text.trim();
@@ -136,7 +145,7 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
     setText('');
     try {
       const { message } = await api.post(`/chats/${activeId}/messages`, { text: value });
-      setQueryData(messagesKey, (current) => (current && !current.messages.some((item) => item._id === message._id) ? { ...current, messages: [...current.messages, message] } : current));
+      append(message);
     } catch (requestError) {
       setSendError(requestError.message);
       setText(value);
@@ -144,6 +153,31 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
       setSending(false);
       inputRef.current?.focus();
     }
+  };
+
+  // A photo or a voice note, with whatever is typed as its caption.
+  const sendAttachment = async (body) => {
+    if (!activeId || sending) return;
+    setSending(true);
+    setSendError('');
+    const caption = text.trim();
+    try {
+      const { message } = await api.post(`/chats/${activeId}/messages`, { ...body, text: caption });
+      if (caption) setText('');
+      append(message);
+    } catch (requestError) {
+      setSendError(requestError.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const pickPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try { await sendAttachment({ image: await compressImage(file) }); }
+    catch (photoError) { setSendError(photoError.message); }
   };
 
   let lastDay = '';
@@ -184,7 +218,7 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
                       {aiMode === 'paused' && <span className="shrink-0 text-[10.5px] font-semibold text-subtle">AI paused</span>}
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
-                      <span className={`min-w-0 flex-1 truncate text-[12.5px] ${unreadCount ? 'font-medium text-ink' : 'text-muted'}`}>{lastMessage ? `${lastMessage.senderRole === role ? 'You: ' : lastMessage.senderRole === 'ai' ? 'AI: ' : ''}${lastMessage.text}` : 'No messages yet'}</span>
+                      <span className={`min-w-0 flex-1 truncate text-[12.5px] ${unreadCount ? 'font-medium text-ink' : 'text-muted'}`}>{lastMessage ? `${lastMessage.senderRole === role ? 'You: ' : lastMessage.senderRole === 'ai' ? 'AI: ' : ''}${lastMessage.text || (lastMessage.attachment?.kind === 'audio' ? '🎤 Voice note' : lastMessage.attachment?.kind === 'image' ? '📷 Photo' : lastMessage.offer ? 'Special offer' : '')}` : 'No messages yet'}</span>
                       {unreadCount > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-[10.5px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}
                     </span>
                   </span>
@@ -252,7 +286,9 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
                       <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[78%] px-3.5 py-2 text-[14px] leading-6 shadow-xs ${bubble}`}>
                           {fromAi && <AiChip companyName={role === 'customer' ? active.company?.name : ''} />}
-                          {fromAi ? <AiText text={message.text} className="whitespace-pre-wrap break-words" /> : <p className="whitespace-pre-wrap break-words" data-no-translate>{message.text}</p>}
+                          <Attachment attachment={message.attachment} light={lightText} />
+                          {fromAi ? <AiText text={message.text} className="whitespace-pre-wrap break-words" /> : message.text && !message.offer?._id && <p className="whitespace-pre-wrap break-words" data-no-translate>{message.text}</p>}
+                          {message.offer?._id && <OfferCard offer={message.offer} role={role} companyId={active.company?._id || active.company} onChanged={() => revalidate(messagesKey)} />}
                           {message.bookingDraft?.serviceName && <BookingDraftCard draft={message.bookingDraft} role={role} companyId={active.company?._id || active.company} />}
                           <p className={`mt-0.5 text-right text-[10.5px] ${lightText ? 'text-white/70' : 'text-subtle'}`}>
                             {time}
@@ -271,13 +307,21 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
             <form onSubmit={send} className="border-t border-line p-3">
               {sendError && <p className="mb-2 text-[12.5px] text-danger-fg">{sendError}</p>}
               {role === 'company' && (
-                <div className="mb-2 flex justify-start">
+                <div className="mb-2 flex flex-wrap justify-start gap-2">
                   <button type="button" onClick={suggest} disabled={suggesting} className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[12px] font-medium text-brand-fg hover:bg-brand-soft/50 disabled:opacity-60">
                     {suggesting ? <Spinner className="h-3 w-3" /> : <span aria-hidden="true">✦</span>} Suggest a reply
                   </button>
+                  {active.customer && (
+                    <button type="button" onClick={() => setOfferOpen(true)} className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[12px] font-medium text-brand-fg hover:bg-brand-soft/50">
+                      <span className="material-symbols-outlined text-[15px]">local_offer</span> Special offer
+                    </button>
+                  )}
                 </div>
               )}
-              <div className="flex items-end gap-2">
+              <div className="flex items-end gap-1.5">
+                <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" className="hidden" onChange={pickPhoto} />
+                <button type="button" onClick={() => photoRef.current?.click()} disabled={sending} className="btn btn-ghost btn-icon h-11 w-11 shrink-0" aria-label="Send a photo" title="Photo"><span className="material-symbols-outlined">photo_camera</span></button>
+                <VoiceRecorder disabled={sending} onRecorded={({ dataUrl, durationSeconds }) => sendAttachment({ audio: dataUrl, durationSeconds })} />
                 <textarea
                   ref={inputRef}
                   rows={1}
@@ -292,6 +336,7 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
                 <button type="submit" disabled={!text.trim() || sending} className="btn btn-primary btn-icon h-11 w-11 shrink-0" aria-label="Send">{sending ? <Spinner /> : <span className="material-symbols-outlined">send</span>}</button>
               </div>
             </form>
+            {role === 'company' && <OfferModal open={offerOpen} onClose={() => setOfferOpen(false)} conversationId={activeId} customerName={counterpart(active)} onSent={(message) => message && append(message)} />}
           </>
         ) : (
           <div className="grid flex-1 place-items-center">
