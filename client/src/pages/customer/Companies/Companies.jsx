@@ -81,7 +81,7 @@ function Companies() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <section className="card min-w-0 p-4 sm:p-5">
+      <section className="card explore-search min-w-0 p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_200px_190px_200px]">
           <label className="input-icon col-span-2 md:col-span-1">
             <span className="material-symbols-outlined">search</span>
@@ -116,7 +116,7 @@ function Companies() {
           <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><span className="material-symbols-outlined text-[20px] text-brand">auto_awesome</span>For you</h2>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {suggestions.map((item) => (
-              <div key={`${item.company}:${item.service}`} className="flex min-w-0 flex-col gap-2 rounded-xl border border-line p-3">
+              <div key={`${item.company}:${item.service}`} className="foryou-item flex min-w-0 flex-col gap-2 rounded-xl border border-line p-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-ink">{item.service}</p>
                   <p className="truncate text-[13px] text-muted">{item.companyName}</p>

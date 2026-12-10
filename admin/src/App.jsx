@@ -241,33 +241,165 @@ function Metric({ icon, label, value, hint, tone = 'brand', onClick }) {
   );
 }
 
-function Overview({ data, go, mutate }) {
+const PIPELINE_COLORS = { Pending: '#F5A623', Assigned: '#8B8FF7', 'En Route': '#60C1E5', Arrived: '#2A9BD8', 'In Progress': '#005A9C', Completed: '#14B8A6', Paid: '#0F766E', Reviewed: '#1F365D', Cancelled: '#E5484D' };
+
+/** Smooth SVG path through points (Catmull-Rom to Bezier). */
+function smoothPath(points) {
+  if (points.length < 2) return '';
+  let d = `M${points[0][0]},${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [x0, y0] = points[i - 1] || points[i];
+    const [x1, y1] = points[i];
+    const [x2, y2] = points[i + 1];
+    const [x3, y3] = points[i + 2] || points[i + 1];
+    d += ` C${x1 + (x2 - x0) / 6},${y1 + (y2 - y0) / 6} ${x2 - (x3 - x1) / 6},${y2 - (y3 - y1) / 6} ${x2},${y2}`;
+  }
+  return d;
+}
+
+function Sparkline({ values }) {
+  if (values.length < 2) return null;
+  const max = Math.max(...values); const min = Math.min(...values);
+  const points = values.map((value, index) => [(index / (values.length - 1)) * 100, 28 - ((value - min) / Math.max(1, max - min)) * 24]);
+  const line = smoothPath(points);
+  return (
+    <svg className="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="spark-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".22" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+      <path d={`${line} L100,32 L0,32 Z`} fill="url(#spark-fill)" />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function AreaChart({ rows }) {
+  const [active, setActive] = useState(rows.length - 1);
+  const width = 640; const height = 220; const pad = { top: 16, right: 12, bottom: 28, left: 52 };
+  const max = Math.max(1, ...rows.map((row) => row.value)) * 1.15;
+  const x = (index) => pad.left + (index / Math.max(1, rows.length - 1)) * (width - pad.left - pad.right);
+  const y = (value) => pad.top + 30 + (1 - value / max) * (height - pad.top - 30 - pad.bottom);
+  const points = rows.map((row, index) => [x(index), y(row.value)]);
+  const line = smoothPath(points);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((step) => step * max);
+  const short = (value) => (value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${Math.round(value / 1e3)}k` : String(Math.round(value)));
+  const current = rows[active];
+  return (
+    <div className="area-chart">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Revenue by month" onMouseLeave={() => setActive(rows.length - 1)}>
+        <defs><linearGradient id="area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="rgb(var(--brand))" stopOpacity=".22" /><stop offset="1" stopColor="rgb(var(--brand))" stopOpacity="0" /></linearGradient></defs>
+        {ticks.map((tick) => <g key={tick}><line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} className="area-chart__grid" /><text x={pad.left - 10} y={y(tick) + 4} textAnchor="end" className="area-chart__axis">{short(tick)}</text></g>)}
+        {rows.length > 1 && <path d={`${line} L${x(rows.length - 1)},${height - pad.bottom} L${pad.left},${height - pad.bottom} Z`} fill="url(#area-fill)" />}
+        {rows.length > 1 && <path d={line} fill="none" className="area-chart__line" />}
+        {current && <line x1={x(active)} x2={x(active)} y1={pad.top} y2={height - pad.bottom} className="area-chart__cursor" />}
+        {rows.map((row, index) => (
+          <g key={row.label}>
+            <text x={x(index)} y={height - 8} textAnchor="middle" className="area-chart__axis">{row.label}</text>
+            <circle cx={x(index)} cy={y(row.value)} r={index === active ? 5 : 3} className={`area-chart__dot ${index === active ? 'is-active' : ''}`} />
+            <rect x={x(index) - (width / rows.length) / 2} y={0} width={width / rows.length} height={height} fill="transparent" onMouseEnter={() => setActive(index)} />
+          </g>
+        ))}
+      </svg>
+      {current && <div className="area-chart__tip" style={{ left: `${Math.min(86, Math.max(14, (x(active) / width) * 100))}%` }}><span>{current.label}</span><b>{money(current.value)}</b></div>}
+    </div>
+  );
+}
+
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+function Kpi({ icon, label, value, delta, foot, children, onClick }) {
+  return (
+    <button type="button" className="card kpi" onClick={onClick}>
+      <span className="kpi__head"><span className="kpi__label"><Icon name={icon} />{label}</span>{delta !== undefined && delta !== null && <span className={`kpi__delta ${delta >= 0 ? 'up' : 'down'}`}><Icon name={delta >= 0 ? 'arrow_upward' : 'arrow_downward'} />{Math.abs(delta)}%</span>}</span>
+      <b className="kpi__value">{value}</b>
+      {children}
+      {foot && <small className="kpi__foot">{foot}</small>}
+    </button>
+  );
+}
+
+function Overview({ data, go, mutate, user }) {
   const metrics = data.metrics || {};
-  const counts = data.bookingCounts || [];
-  const maxCount = Math.max(1, ...counts.map((row) => row.count));
+  const counts = (data.bookingCounts || []).filter((row) => row.count > 0);
+  const totalJobs = counts.reduce((sum, row) => sum + row.count, 0);
+  const doneJobs = counts.filter((row) => ['Completed', 'Paid', 'Reviewed'].includes(row._id)).reduce((sum, row) => sum + row.count, 0);
   const trend = (data.revenueTrend || []).map((row) => ({ label: new Date(row._id.year, row._id.month - 1).toLocaleDateString('en-PK', { month: 'short' }), value: row.amount }));
-  const maxTrend = Math.max(1, ...trend.map((row) => row.value));
+  const pending = (data.pendingCompanies || []).length;
+  const latest = trend[trend.length - 1];
+  const previous = trend[trend.length - 2];
+  const change = latest && previous && previous.value ? Math.round(((latest.value - previous.value) / previous.value) * 100) : null;
+  const approvedShare = metrics.companies ? Math.round(((metrics.companies - pending) / metrics.companies) * 100) : 0;
+  const today = new Intl.DateTimeFormat('en-PK', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date());
   return (
     <>
-      <div className="metrics">
-        <Metric icon="domain" label="Companies" value={metrics.companies || 0} hint={`${(data.pendingCompanies || []).length} awaiting review`} onClick={() => go('companies')} />
-        <Metric icon="person" label="Customers" value={metrics.customers || 0} tone="violet" onClick={() => go('users')} />
-        <Metric icon="work" label="Jobs" value={metrics.jobs || 0} hint={`${metrics.activeTechnicians || 0} staff active`} tone="info" onClick={() => go('bookings')} />
-        <Metric icon="payments" label="Recorded revenue" value={money(metrics.revenue)} hint={`${metrics.payments || 0} payments`} tone="success" onClick={() => go('payments')} />
-        <Metric icon="star" label="Average rating" value={Number(metrics.averageRating || 0).toFixed(1)} hint={`${metrics.reviews || 0} reviews · ${metrics.openSupport || 0} open tickets`} tone="warning" onClick={() => go('reviews')} />
+      <section className="page-head">
+        <div>
+          <h2>{greeting()}, {String(user?.name || 'Admin').split(' ')[0]}</h2>
+          <p>Here is what is happening across Dastak today.</p>
+        </div>
+        <div className="page-head__actions">
+          <span className="date-chip"><Icon name="calendar_today" />{today}</span>
+          <button type="button" className="btn btn-primary" onClick={() => go('requests')}><Icon name="approval" />Review approvals{pending > 0 && <span className="btn-count">{pending}</span>}</button>
+        </div>
+      </section>
+
+      <div className="kpis">
+        <Kpi icon="payments" label="Revenue" value={money(metrics.revenue)} delta={change} foot={`${metrics.payments || 0} payments recorded`} onClick={() => go('payments')}>
+          <Sparkline values={trend.map((row) => row.value)} />
+        </Kpi>
+        <Kpi icon="work" label="Jobs" value={Number(metrics.jobs || 0).toLocaleString('en-PK')} foot={`${totalJobs ? Math.round((doneJobs / totalJobs) * 100) : 0}% completed · ${metrics.activeTechnicians || 0} staff active`} onClick={() => go('bookings')}>
+          <span className="kpi__meter"><i style={{ width: `${totalJobs ? (doneJobs / totalJobs) * 100 : 0}%` }} /></span>
+        </Kpi>
+        <Kpi icon="domain" label="Companies" value={metrics.companies || 0} foot={pending ? `${pending} awaiting review` : 'All reviewed'} onClick={() => go('companies')}>
+          <span className="kpi__meter"><i style={{ width: `${approvedShare}%` }} /></span>
+        </Kpi>
+        <Kpi icon="group" label="Customers" value={Number(metrics.customers || 0).toLocaleString('en-PK')} foot={`${metrics.openSupport || 0} open support tickets`} onClick={() => go('users')} />
+        <Kpi icon="star" label="Average rating" value={Number(metrics.averageRating || 0).toFixed(1)} foot={`${metrics.reviews || 0} reviews`} onClick={() => go('reviews')}>
+          <span className="kpi__stars" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <Icon key={star} name="star" fill={star <= Math.round(metrics.averageRating || 0)} />)}</span>
+        </Kpi>
       </div>
+
       <div className="grid-2">
         <section className="card">
-          <header className="card-header"><div><h2>Revenue trend</h2><p>Recorded payments by month</p></div></header>
-          {trend.length ? (
-            <div className="chart">
-              {trend.map((row) => <button key={row.label} type="button" aria-label={`${row.label}: ${money(row.value)}`}><i style={{ height: `${Math.max(3, (row.value / maxTrend) * 100)}%` }} /><em>{money(row.value)}</em><span>{row.label}</span></button>)}
-            </div>
-          ) : <Empty icon="monitoring" title="No payments recorded yet" />}
+          <header className="card-header">
+            <div><h2>Revenue</h2><p>Recorded payments by month</p></div>
+            {latest && <div className="card-header__figure"><b>{money(latest.value)}</b><small>{latest.label}{change !== null && <em className={change >= 0 ? 'up' : 'down'}>{change >= 0 ? '+' : ''}{change}% vs {previous.label}</em>}</small></div>}
+          </header>
+          {trend.length ? <AreaChart rows={trend} /> : <Empty icon="monitoring" title="No payments recorded yet" />}
         </section>
         <section className="card">
+          <header className="card-header"><div><h2>Job pipeline</h2><p>{totalJobs.toLocaleString('en-PK')} jobs across all companies</p></div></header>
+          {counts.length ? (
+            <div className="pipeline">
+              <div className="pipeline__bar" role="img" aria-label="Jobs by status">
+                {counts.map((row) => <i key={row._id} title={`${row._id}: ${row.count}`} style={{ flexGrow: row.count, background: PIPELINE_COLORS[row._id] || 'rgb(var(--line-strong))' }} />)}
+              </div>
+              <ul className="pipeline__list">
+                {counts.map((row) => (
+                  <li key={row._id}>
+                    <span className="pipeline__dot" style={{ background: PIPELINE_COLORS[row._id] || 'rgb(var(--line-strong))' }} />
+                    <span className="pipeline__name">{row._id}</span>
+                    <b>{row.count.toLocaleString('en-PK')}</b>
+                    <small>{Math.round((row.count / totalJobs) * 100)}%</small>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : <Empty icon="work" title="No jobs yet" />}
+        </section>
+      </div>
+
+      <div className="grid-2">
+        <DataTable
+          title="Recent jobs"
+          headers={['Job', 'Company', 'Status', 'Total']}
+          rows={data.recentBookings || []}
+          renderRow={(booking) => <tr key={booking._id}><td><b>{booking.serviceSnapshot?.name}</b><small className="mono">{booking.reference}</small></td><td>{booking.company?.name}<small>{booking.customerName}</small></td><td><Status value={booking.status} /></td><td className="num">{money(booking.pricing?.finalTotal)}</td></tr>}
+        />
+        <section className="card">
           <header className="card-header"><div><h2>Waiting for approval</h2><p>Oldest first</p></div><button type="button" className="btn btn-secondary btn-sm" onClick={() => go('requests')}>Open queue</button></header>
-          {(data.pendingCompanies || []).length ? (
+          {pending ? (
             <ul className="list">
               {data.pendingCompanies.map((company) => (
                 <li key={company._id}>
@@ -278,20 +410,6 @@ function Overview({ data, go, mutate }) {
               ))}
             </ul>
           ) : <Empty icon="task_alt" title="Queue is empty">New registrations will show up here.</Empty>}
-        </section>
-      </div>
-      <div className="grid-2">
-        <DataTable
-          title="Recent jobs"
-          headers={['Job', 'Company', 'Status', 'Total']}
-          rows={data.recentBookings || []}
-          renderRow={(booking) => <tr key={booking._id}><td><b>{booking.serviceSnapshot?.name}</b><small className="mono">{booking.reference}</small></td><td>{booking.company?.name}<small>{booking.customerName}</small></td><td><Status value={booking.status} /></td><td className="num">{money(booking.pricing?.finalTotal)}</td></tr>}
-        />
-        <section className="card">
-          <header className="card-header"><div><h2>Job pipeline</h2><p>All companies</p></div></header>
-          <div className="bars">
-            {counts.length ? counts.map((row) => <div className="bar-row" key={row._id}><span>{row._id}</span><span className="bar-track"><i style={{ width: `${(row.count / maxCount) * 100}%` }} /></span><b>{row.count}</b></div>) : <Empty icon="work" title="No jobs yet" />}
-          </div>
         </section>
       </div>
     </>
@@ -822,11 +940,12 @@ function Console({ user, setUser }) {
   const openTickets = cache['/overview']?.metrics?.openSupport || 0;
   const paymentChecks = (cache['/payment-checks']?.bookings || []).length;
   const title = FLAT.find(([id]) => id === section)?.[2];
+  const titleIcon = FLAT.find(([id]) => id === section)?.[1];
 
   const body = useMemo(() => {
     if (!ready) return <div className="card card-body" style={{ display: 'grid', gap: 14 }}>{[0, 1, 2, 3, 4].map((key) => <Skeleton key={key} height={20} />)}</div>;
     switch (section) {
-      case 'overview': return <Overview data={data} go={setSection} mutate={mutate} />;
+      case 'overview': return <Overview data={data} go={setSection} mutate={mutate} user={user} />;
       case 'reports': return <Reports data={data} />;
       case 'requests': return <Requests data={data} mutate={mutate} openDocument={openDocument} />;
       case 'companies': return <Companies data={data} mutate={mutate} />;
@@ -882,6 +1001,7 @@ function Console({ user, setUser }) {
       <div className="main">
         <header className="topbar">
           <button type="button" className="btn btn-ghost btn-icon menu-btn" onClick={() => setDrawer((value) => !value)} aria-label="Menu"><Icon name="menu" /></button>
+          {titleIcon && <span className="topbar-icon" aria-hidden="true"><Icon name={titleIcon} fill /></span>}
           <div><h1>{title}</h1><p>{DESCRIPTIONS[section]}</p></div>
           <span className="topbar-spacer" />
           <span className={`live ${connected ? 'on' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>

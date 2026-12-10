@@ -1,138 +1,147 @@
 /* ==========================================================================
-   Dastak semantic tokens — the single colour contract for the client and
+   Dastak semantic tokens: the single colour contract for the client and
    company portals (the Admin console mirrors these names in admin/src/styles.css).
 
    Values are RGB triplets so Tailwind can apply opacity: bg-brand/10 etc.
-   Palette (2026-12-07, chosen by the owner): #1F365D navy, #005A9C blue,
-   #60C1E5 sky, #A0E0EF ice. Light theme uses the blue as primary; dark theme
-   uses a deep navy night with sky and ice as accents.
+
+   2026-12-10 design refresh. Brand palette stays the owner's choice:
+   #1F365D navy, #005A9C blue, #60C1E5 sky, #A0E0EF ice. Around it:
+   - neutral, slightly cool greys instead of blue-tinted surfaces, so the
+     brand blue reads as the accent it is;
+   - real status colours (teal = done, amber = waiting, red = problem) so a
+     status can be read at a glance, not only by its label;
+   - layered, physically plausible shadows.
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
-  --canvas: 243 248 252;        /* #F3F8FC */
+  --canvas: 246 247 249;        /* #F6F7F9 */
   --surface: 255 255 255;
   --raised: 255 255 255;
-  --sunken: 235 244 250;
-  --ink: 17 33 58;              /* #11213A, deep navy */
-  --muted: 55 76 107;           /* #374C6B */
-  --subtle: 80 100 128;         /* #506480 */
-  --line: 219 231 242;
-  --line-strong: 187 207 226;
-  --navy: 31 54 93;             /* #1F365D palette navy */
-  --steel: 96 193 229;          /* #60C1E5 palette sky */
-  --mist: 160 224 239;         /* #A0E0EF palette ice */
+  --sunken: 240 242 246;        /* #F0F2F6 */
+  --ink: 11 22 40;              /* #0B1628 */
+  --muted: 70 84 105;           /* #465469 */
+  --subtle: 100 113 133;        /* #647185, 4.9:1 on white */
+  --line: 228 232 238;          /* #E4E8EE */
+  --line-strong: 205 212 222;
+  --navy: 31 54 93;             /* #1F365D */
+  --steel: 96 193 229;          /* #60C1E5 */
+  --mist: 160 224 239;          /* #A0E0EF */
 
-  --brand: 0 90 156;            /* #005A9C palette blue, white text 6.9:1 */
-  --brand-hover: 31 54 93;      /* #1F365D */
-  --brand-soft: 231 244 251;
-  --brand-fg: 0 84 146;
-  --brand-line: 160 224 239;      /* #A0E0EF */
+  --brand: 0 90 156;            /* #005A9C */
+  --brand-hover: 0 74 130;
+  --brand-soft: 234 243 251;
+  --brand-fg: 0 82 143;
+  --brand-line: 190 218 240;
   --brand-on: 255 255 255;
 
   --accent: 96 193 229;          /* #60C1E5 */
-  --accent-soft: 232 247 252;
+  --accent-soft: 233 247 252;
   --accent-fg: 0 109 152;
-  --accent-line: 160 224 239;
+  --accent-line: 176 225 242;
 
-  /* Status colours use the palette too: done = #005A9C, pending = #60C1E5, info = #1F365D.
-     Only danger stays red, so errors and destructive actions stand out. */
-  --success: 0 90 156;
-  --success-soft: 224 243 250;
-  --success-fg: 0 84 146;
-  --success-line: 160 224 239;
+  --success: 13 148 136;         /* teal */
+  --success-soft: 230 247 244;
+  --success-fg: 15 118 110;
+  --success-line: 167 227 218;
 
-  --warning: 96 193 229;
-  --warning-soft: 232 247 252;
-  --warning-fg: 0 109 152;
-  --warning-line: 160 224 239;
+  --warning: 217 119 6;          /* amber */
+  --warning-soft: 255 246 229;
+  --warning-fg: 161 82 7;
+  --warning-line: 250 214 150;
 
   --danger: 220 38 38;
-  --danger-soft: 253 236 236;
+  --danger-soft: 254 240 240;
   --danger-fg: 185 28 28;
-  --danger-line: 245 189 189;
+  --danger-line: 248 196 196;
 
   --info: 31 54 93;
-  --info-soft: 230 238 247;
+  --info-soft: 236 241 248;
   --info-fg: 31 54 93;
-  --info-line: 187 207 226;
+  --info-line: 200 212 230;
 
-  /* "violet" is kept as a name only: it is the palette navy now. */
-  --violet: 31 54 93;            /* #1F365D */
-  --violet-soft: 230 238 247;
-  --violet-fg: 31 54 93;
-  --violet-line: 160 224 239;
+  --violet: 91 86 214;           /* indigo, for the odd category tile */
+  --violet-soft: 240 239 253;
+  --violet-fg: 76 70 196;
+  --violet-line: 210 207 250;
 
-  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.06);
-  --shadow-card: 0 1px 2px rgb(17 33 58 / 0.04), 0 2px 6px -1px rgb(17 33 58 / 0.04), 0 14px 32px -16px rgb(0 90 156 / 0.18);
-  --shadow-pop: 0 32px 70px -22px rgb(31 54 93 / 0.34), 0 4px 12px -2px rgb(17 33 58 / 0.08);
-  --shadow-glow: 0 12px 30px -10px rgb(0 90 156 / 0.5);
+  --shadow-xs: 0 1px 2px rgb(11 22 40 / 0.05);
+  --shadow-card: 0 0 0 1px rgb(11 22 40 / 0.015), 0 1px 2px rgb(11 22 40 / 0.04), 0 6px 16px -10px rgb(11 22 40 / 0.10);
+  --shadow-pop: 0 0 0 1px rgb(11 22 40 / 0.03), 0 10px 20px -10px rgb(11 22 40 / 0.12), 0 32px 64px -24px rgb(11 22 40 / 0.24);
+  --shadow-glow: 0 10px 28px -10px rgb(0 90 156 / 0.55);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
 
   --header-bg: 255 255 255;
   --map-filter: none;
+
+  --font-display: 'Bricolage Grotesque', 'Dastak Urdu', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', 'Dastak Urdu', Georgia, 'Times New Roman', serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  /* Dark theme: near-neutral blue-grey surfaces (#0B0F15, #12171F, #181E28) so the
-     palette blues read as accents instead of flooding every surface. */
+  /* Soft charcoal: neutral, very slightly cool surfaces so the sky and ice
+     accents glow without the whole screen turning blue. */
 
-  --canvas: 11 15 21;
-  --surface: 18 23 31;
-  --raised: 24 30 40;
-  --sunken: 14 18 25;
-  --ink: 230 236 243;
-  --muted: 164 176 192;
-  --subtle: 124 137 155;
-  --line: 38 46 58;
-  --line-strong: 56 66 82;
+  --canvas: 12 14 18;            /* #0C0E12 */
+  --surface: 20 23 29;           /* #14171D */
+  --raised: 26 30 37;
+  --sunken: 16 19 24;
+  --ink: 236 240 245;
+  --muted: 168 177 191;
+  --subtle: 128 139 155;
+  --line: 37 42 51;
+  --line-strong: 54 61 73;
   --navy: 31 54 93;
   --steel: 96 193 229;
   --mist: 28 36 48;
 
-  --brand: 0 90 156;
-  --brand-hover: 0 104 179;
-  --brand-soft: 15 34 54;
-  --brand-fg: 96 193 229;
-  --brand-line: 26 58 90;
+  --brand: 34 130 210;
+  --brand-hover: 54 148 226;
+  --brand-soft: 17 33 50;
+  --brand-fg: 125 205 238;
+  --brand-line: 30 62 92;
   --brand-on: 255 255 255;
 
   --accent: 96 193 229;
-  --accent-soft: 14 36 50;
+  --accent-soft: 15 36 48;
   --accent-fg: 160 224 239;
   --accent-line: 30 70 92;
 
-  --success: 96 193 229;
-  --success-soft: 14 36 50;
-  --success-fg: 160 224 239;
-  --success-line: 30 70 92;
+  --success: 45 212 191;
+  --success-soft: 12 38 36;
+  --success-fg: 110 231 214;
+  --success-line: 22 78 72;
 
-  --warning: 96 193 229;
-  --warning-soft: 16 38 52;
-  --warning-fg: 96 193 229;
-  --warning-line: 30 70 92;
+  --warning: 245 166 35;
+  --warning-soft: 44 31 12;
+  --warning-fg: 252 200 110;
+  --warning-line: 92 62 20;
 
   --danger: 248 113 113;
-  --danger-soft: 48 18 24;
+  --danger-soft: 48 18 22;
   --danger-fg: 252 165 165;
-  --danger-line: 107 36 48;
+  --danger-line: 107 36 44;
 
-  --info: 96 193 229;
-  --info-soft: 20 32 50;
+  --info: 125 205 238;
+  --info-soft: 20 32 48;
   --info-fg: 160 224 239;
   --info-line: 40 56 80;
 
-  --violet: 160 224 239;
-  --violet-soft: 22 34 50;
-  --violet-fg: 160 224 239;
-  --violet-line: 40 56 80;
+  --violet: 165 160 250;
+  --violet-soft: 30 28 58;
+  --violet-fg: 190 186 252;
+  --violet-line: 60 56 110;
 
-  --shadow-xs: 0 1px 0 rgb(255 255 255 / 0.02) inset;
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 10px 30px -12px rgb(0 0 0 / 0.6);
-  --shadow-pop: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 30px 70px -20px rgb(0 0 0 / 0.8);
-  --shadow-glow: 0 12px 34px -10px rgb(96 193 229 / 0.45);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 24px -14px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 0 0 1px rgb(255 255 255 / 0.04), 0 32px 70px -20px rgb(0 0 0 / 0.8);
+  --shadow-glow: 0 10px 30px -10px rgb(96 193 229 / 0.45);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
 
-  --header-bg: 11 15 21;
+  --header-bg: 12 14 18;
   --map-filter: invert(0.92) hue-rotate(195deg) saturate(0.55) brightness(0.92) contrast(0.92);
 }

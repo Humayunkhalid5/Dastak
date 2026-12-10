@@ -36,3 +36,28 @@
   descent-override: 50%;
   line-gap-override: 0%;
 }
+
+/* Display and editorial faces (2026-12-10 refresh), self-hosted, OFL-1.1.
+   Bricolage Grotesque for headings and figures; Instrument Serif italic for
+   the odd emphasised phrase in marketing headlines. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../assets/fonts/bricolage-grotesque-wght.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/instrument-serif-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/instrument-serif-regular.woff2') format('woff2');
+}

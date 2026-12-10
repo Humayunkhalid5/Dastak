@@ -79,7 +79,7 @@ function SiteFooter() {
     ['Account', [[ROUTES.login, 'Sign in'], [ROUTES.register, 'Create customer account'], [ROUTES.bookings, 'My bookings']]],
   ];
   return (
-    <footer className="relative z-[1] border-t border-line bg-surface/60">
+    <footer className="site-footer relative z-[1] mt-10 overflow-hidden border-t border-line">
       <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="max-w-xs">
           <Logo size={26} />
@@ -87,8 +87,8 @@ function SiteFooter() {
         </div>
         {columns.map(([title, items]) => (
           <div key={title}>
-            <p className="text-[13px] font-semibold text-ink">{title}</p>
-            <ul className="mt-2 grid gap-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-subtle">{title}</p>
+            <ul className="mt-3 grid gap-0.5">
               {/* min-h keeps every footer link a comfortable tap target on
                   phones without changing the spacing rhythm. */}
               {items.map(([to, label]) => (
@@ -100,9 +100,13 @@ function SiteFooter() {
           </div>
         ))}
       </div>
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6" aria-hidden="true">
+        <p className="site-footer__word">Dastak</p>
+      </div>
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-subtle sm:px-6">
           <span>© {year} Dastak. All rights reserved.</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-success" />Made for local businesses in Pakistan</span>
         </div>
       </div>
     </footer>

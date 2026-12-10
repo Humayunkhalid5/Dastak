@@ -54,7 +54,7 @@ export function ThemePicker() {
     <div className="grid grid-cols-2 gap-3">
       {[['light', 'light_mode', 'Light'], ['dark', 'dark_mode', 'Dark']].map(([value, icon, label]) => (
         <button key={value} type="button" onClick={() => setTheme(value)} aria-pressed={theme === value} className={`overflow-hidden rounded-2xl border text-left transition-colors ${theme === value ? 'border-brand ring-1 ring-brand' : 'border-line hover:border-line-strong'}`}>
-          <span className={`block h-16 ${value === 'dark' ? 'bg-[#0B0F15]' : 'bg-[#F3F8FC]'} p-2.5`}>
+          <span className={`block h-16 ${value === 'dark' ? 'bg-[#0C0E12]' : 'bg-[#F6F7F9]'} p-2.5`}>
             <span className={`block h-full rounded-lg ${value === 'dark' ? 'border border-[#1F365D] bg-[#12171F]' : 'border border-[#DBE7F2] bg-white'} p-2`}>
               <span className={`block h-1.5 w-1/2 rounded-full ${value === 'dark' ? 'bg-[#60C1E5]' : 'bg-[#005A9C]'}`} />
               <span className={`mt-1.5 block h-1.5 w-3/4 rounded-full ${value === 'dark' ? 'bg-[#1F365D]' : 'bg-[#DBE7F2]'}`} />

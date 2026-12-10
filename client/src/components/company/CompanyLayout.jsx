@@ -76,7 +76,7 @@ function SidebarContent({ onNavigate }) {
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Workspace">
         {groups.map(([group, items]) => (
           <div key={group} className="mt-4">
-            <p className="px-3 pb-1.5 text-[11.5px] font-semibold text-subtle">{group}</p>
+            <p className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-subtle">{group}</p>
             <ul className="grid gap-0.5">
               {items.map(([icon, label, to, keys, badge]) => (
                 <li key={to}>
@@ -167,14 +167,14 @@ export default function CompanyLayout({ children }) {
 
   return (
     <div className="min-h-dvh">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] border-r border-line bg-canvas/70 backdrop-blur-xl lg:block">
+      <aside className="ws-sidebar fixed inset-y-0 left-0 z-40 hidden w-[248px] lg:block">
         <SidebarContent />
       </aside>
 
       {/* Mobile drawer */}
       <div className={`fixed inset-0 z-[120] lg:hidden ${drawer ? '' : 'pointer-events-none'}`}>
         <div className={`absolute inset-0 bg-navy/40 transition-opacity dark:bg-black/60 ${drawer ? 'opacity-100' : 'opacity-0'}`} onClick={() => setDrawer(false)} />
-        <aside className={`absolute inset-y-0 left-0 w-[min(280px,86vw)] border-r border-line bg-canvas shadow-pop transition-transform duration-300 ease-out ${drawer ? 'translate-x-0' : '-translate-x-full'}`} style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <aside className={`ws-sidebar absolute inset-y-0 left-0 w-[min(280px,86vw)] shadow-pop transition-transform duration-300 ease-out ${drawer ? 'translate-x-0' : '-translate-x-full'}`} style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <SidebarContent onNavigate={() => setDrawer(false)} />
         </aside>
       </div>

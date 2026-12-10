@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F3F8FC" />
+    <meta name="theme-color" content="#F6F7F9" />
     <title>Dastak — Book local services and run every job in one workspace</title>
     <meta name="description" content="Dastak is the booking and operations platform for local service businesses. Customers book verified companies and track jobs live; companies handle requests, staff, stock and payments in one workspace." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -41,7 +41,7 @@
           root.setAttribute('data-theme', theme);
           if (theme === 'dark') root.classList.add('dark');
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0F15' : '#F3F8FC');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0C0E12' : '#F6F7F9');
         } catch (e) {}
       })();
     </script>
@@ -54,12 +54,12 @@
 
     <style>
       /* Boot splash: visible until React mounts, matches the in-app loader. */
-      html { background: #F3F8FC; }
-      html[data-theme='dark'] { background: #0B0F15; }
+      html { background: #F6F7F9; }
+      html[data-theme='dark'] { background: #0C0E12; }
       #boot { position: fixed; inset: 0; display: grid; place-items: center; }
-      #boot svg { width: 56px; height: 56px; animation: boot-pulse 1.2s ease-in-out infinite; }
+      #boot img { width: 56px; height: 56px; animation: boot-pulse 1.2s ease-in-out infinite; }
       @keyframes boot-pulse { 50% { opacity: .45; transform: scale(.94); } }
-      .no-js { max-width: 720px; margin: 0 auto; padding: 48px 24px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #11213A; }
+      .no-js { max-width: 720px; margin: 0 auto; padding: 48px 24px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #0B1628; }
       .no-js h1 { font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 16px; }
       .no-js p { font-size: 16px; line-height: 1.6; color: #374C6B; margin: 0 0 12px; }
       .no-js a { color: #005A9C; font-weight: 600; }
@@ -131,13 +131,7 @@
   <body>
     <div id="root">
       <div id="boot" aria-label="Loading Dastak">
-        <svg viewBox="0 0 64 70" fill="none" aria-hidden="true">
-          <path d="M3 13.2 30.3 1v14.8L3 28V13.2Z" fill="#2563EB"/>
-          <path d="M3 32.6 30.3 20.5v14.7L3 47.4V32.6Z" fill="#1D4ED8"/>
-          <path d="m3 52 27.3-12.1v14.7L3 66.8V52Z" fill="#0AC7ED"/>
-          <path d="M36.8 14.9 62 3.7v14.7L36.8 29.6V14.9Z" fill="#3B6FE0"/>
-          <path d="M36.8 34.4 62 23.2v14.7L36.8 49.1V34.4Z" fill="#2B5FD9"/>
-        </svg>
+        <img src="/dastak-mark.svg" width="56" height="56" alt="" aria-hidden="true" />
 
       </div>
     </div>
