@@ -19,6 +19,25 @@ function requireLlm(res, company) {
   return false;
 }
 
+// When no AI provider is set up (no GROQ_API_KEY / AI_ENABLED=false), the
+// writing buttons still fill the field with a plain starting draft built from
+// what the owner typed, so they never fail. The owner edits it before saving.
+function offlineServiceDescription({ name, category, price, notes, unit }) {
+  const what = category ? `${name} (${category.toLowerCase()})` : name;
+  const parts = [`${what} by our trained team, done neatly and on time.`];
+  if (notes) parts.push(String(notes).trim().replace(/\s+/g, ' ').replace(/([^.!?])$/, '$1.'));
+  else parts.push('We bring the tools needed, explain the work before we start and clean up when we finish.');
+  if (Number(price) > 0) parts.push(`Price: PKR ${Number(price).toLocaleString('en-PK')}${unit ? ` ${unit}` : ''}. Any extra parts are agreed with you first.`);
+  return parts.join(' ').slice(0, 800);
+}
+
+function offlineReviewReply({ companyName, customerName, rating }) {
+  const hi = customerName ? `Hi ${customerName},` : 'Hi,';
+  if (rating >= 4) return `${hi} thank you for the kind review and for choosing ${companyName}. We are glad the job went well and look forward to helping you again.`;
+  if (rating === 3) return `${hi} thank you for your feedback. We are happy parts of the job went well and we would like to do better next time. Please tell us what we could improve.`;
+  return `${hi} we are sorry the service did not meet your expectations. Please message us with your booking details so we can look into it and put things right.`;
+}
+
 async function respond(res, work) {
   try {
     return await work();
@@ -78,7 +97,10 @@ exports.chatSummary = async (req, res) => {
 exports.draftReviewReply = async (req, res) => {
   const review = await Review.findOne({ _id: req.params.id, company: req.company._id }).populate('customer', 'name').lean();
   if (!review) return res.status(404).json({ message: 'Review not found' });
-  if (!requireLlm(res, req.company)) return undefined;
+  if (req.company?.plan?.aiSuspended) return requireLlm(res, req.company) && undefined;
+  if (!llmUsable(req.company)) {
+    return res.json({ draft: offlineReviewReply({ companyName: req.company.name, customerName: review.customer?.name?.split(' ')[0], rating: review.rating }), needsOwnerReview: review.rating <= 2, offline: true });
+  }
   const company = await Company.findById(req.company._id);
   return respond(res, async () => {
     const draft = await assist.draftReviewReply({ company, review, customerName: review.customer?.name?.split(' ')[0], userId: req.user._id });
@@ -90,7 +112,10 @@ exports.draftReviewReply = async (req, res) => {
 exports.writeServiceDescription = async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 120);
   if (name.length < 2) return res.status(400).json({ message: 'Enter the item name first' });
-  if (!requireLlm(res, req.company)) return undefined;
+  if (req.company?.plan?.aiSuspended) return requireLlm(res, req.company) && undefined;
+  if (!llmUsable(req.company)) {
+    return res.json({ description: offlineServiceDescription({ name, category: String(req.body?.category || '').slice(0, 80), price: req.body?.price, unit: String(req.body?.unit || '').slice(0, 40), notes: String(req.body?.notes || '').slice(0, 600) }), offline: true });
+  }
   const company = await Company.findById(req.company._id);
   return respond(res, async () => {
     const description = await assist.writeServiceDescription({
