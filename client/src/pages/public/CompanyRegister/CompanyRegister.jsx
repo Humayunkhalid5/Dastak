@@ -82,6 +82,11 @@ function CompanyRegister() {
 
   // Same rules as the server, so problems show on the step where they happen.
   const passwordHint = form.password ? signupPasswordProblem(form.password) : null;
+  // Name and phone problems show under the field once the owner leaves it.
+  const [touched, setTouched] = useState({});
+  const leave = (key) => () => setTouched((current) => ({ ...current, [key]: true }));
+  const ownerHint = touched.ownerName && form.ownerName ? personNameProblem(form.ownerName, 'Owner name') : null;
+  const phoneHint = touched.phone && form.phone ? phoneProblem(form.phone, { required: true }) : null;
   const stepProblem = [
     businessNameProblem(form.companyName, 'Company name'),
     personNameProblem(form.ownerName, 'Owner name') || (normalizeEmail(form.email) ? null : 'Enter a valid email address, like owner@company.pk')
@@ -209,10 +214,10 @@ function CompanyRegister() {
 
         {step === 1 && (
           <>
-            <label className="field"><span className="label">Owner full name</span><input className="input" required maxLength={80} autoComplete="name" value={form.ownerName} onChange={update('ownerName')} placeholder="Full name" /></label>
+            <label className="field"><span className="label">Owner full name</span><input className="input" required maxLength={80} autoComplete="name" aria-invalid={Boolean(ownerHint)} value={form.ownerName} onChange={update('ownerName')} onBlur={leave('ownerName')} placeholder="Full name" /><span className={ownerHint ? 'hint text-danger-fg' : 'hint'}>{ownerHint || 'Letters and spaces only'}</span></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="field"><span className="label">Work email</span><input className="input" type="email" required autoComplete="email" value={form.email} onChange={update('email')} placeholder="owner@company.pk" /></label>
-              <label className="field"><span className="label">Phone</span><input className="input" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={11} pattern="0[0-9]{10}" placeholder="03001234567" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value.replace(/\D/g, '').slice(0, 11) }))} /></label>
+              <label className="field"><span className="label">Phone</span><input className="input" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={11} pattern="0[0-9]{10}" placeholder="03001234567" aria-invalid={Boolean(phoneHint)} value={form.phone} onBlur={leave('phone')} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value.replace(/\D/g, '').slice(0, 11) }))} /><span className={phoneHint ? 'hint text-danger-fg' : 'hint'}>{phoneHint || '11 digits, numbers only'}</span></label>
             </div>
             <label className="field">
               <span className="label">Password</span>

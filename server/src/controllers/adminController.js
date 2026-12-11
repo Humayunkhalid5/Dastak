@@ -62,9 +62,16 @@ exports.adminLogout = async (req, res) => {
 exports.adminMe = async (req, res) => res.json({ user: publicUser(req.user) });
 
 exports.overview = async (req, res) => {
-  const trendMonths = recentMonths(6);
-  const [trendStart] = trendMonths;
-  const [companyCounts, userCounts, bookingCounts, finance, review, activeTechnicians, pendingCompanies, openSupport, recentBookings, revenueTrend] = await Promise.all([
+  // Twelve months: the last six are shown, the six before are the "previous period".
+  const yearMonths = recentMonths(12);
+  const trendMonths = yearMonths.slice(6);
+  const [trendStart] = yearMonths;
+  const since = new Date(trendStart.year, trendStart.month - 1, 1);
+  const perMonth = (Model, match = {}) => Model.aggregate([
+    { $match: { ...match, createdAt: { $gte: since } } },
+    { $group: { _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } }, count: { $sum: 1 } } },
+  ]);
+  const [companyCounts, userCounts, bookingCounts, finance, review, activeTechnicians, pendingCompanies, openSupport, recentBookings, revenueTrend, jobsByMonth, customersByMonth, companiesByMonth] = await Promise.all([
     Company.aggregate([{ $group: { _id: '$approvalStatus', count: { $sum: 1 } } }]),
     User.aggregate([{ $match: { role: { $ne: 'super-admin' } } }, { $group: { _id: '$role', count: { $sum: 1 } } }]),
     Booking.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
@@ -75,10 +82,14 @@ exports.overview = async (req, res) => {
     SupportRequest.countDocuments({ status: 'open' }),
     Booking.find().populate('company', 'name').sort({ createdAt: -1 }).limit(8).lean(),
     Payment.aggregate([
-      { $match: { status: 'recorded', recordedAt: { $gte: new Date(trendStart.year, trendStart.month - 1, 1) } } },
+      { $match: { status: 'recorded', recordedAt: { $gte: since } } },
       { $group: { _id: { year: { $year: '$recordedAt' }, month: { $month: '$recordedAt' } }, amount: { $sum: '$amount' } } },
     ]),
+    perMonth(Booking),
+    perMonth(User, { role: 'customer' }),
+    perMonth(Company),
   ]);
+  const pick = (rows, { year, month }, field = 'count') => rows.find((row) => row._id.year === year && row._id.month === month)?.[field] || 0;
   const sumCounts = (rows) => rows.reduce((sum, row) => sum + row.count, 0);
   return res.json({
     metrics: {
@@ -99,8 +110,12 @@ exports.overview = async (req, res) => {
     // Last six calendar months, oldest first, with empty months as 0.
     revenueTrend: trendMonths.map(({ year, month }) => ({
       _id: { year, month },
-      amount: revenueTrend.find((row) => row._id.year === year && row._id.month === month)?.amount || 0,
+      amount: pick(revenueTrend, { year, month }, 'amount'),
     })),
+    // The six months before those, same order, for the dashed "previous period" line.
+    previousRevenueTrend: yearMonths.slice(0, 6).map(({ year, month }) => ({ _id: { year, month }, amount: pick(revenueTrend, { year, month }, 'amount') })),
+    // New jobs, customers and companies per month (last six months), for sparklines and "vs last month".
+    monthly: trendMonths.map((key) => ({ _id: key, jobs: pick(jobsByMonth, key), customers: pick(customersByMonth, key), companies: pick(companiesByMonth, key) })),
     mongo: { state: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected', database: mongoose.connection.name },
     system: {
       uptimeSeconds: Math.round(process.uptime()),

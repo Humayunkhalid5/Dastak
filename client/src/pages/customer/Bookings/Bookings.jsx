@@ -85,7 +85,7 @@ function Bookings() {
         </div>
       ) : (
         <div className="card">
-          <EmptyState icon={tab === 'active' ? 'event_available' : tab === 'done' ? 'task_alt' : 'event_busy'} title={tab === 'active' ? 'Nothing active right now' : tab === 'done' ? 'Nothing completed yet' : 'Nothing cancelled'} action={tab === 'active' && <button type="button" className="btn btn-primary" onClick={() => navigate(ROUTES.companies)}>Find a business</button>}>
+          <EmptyState icon={tab === 'active' ? 'event_available' : tab === 'done' ? 'task_alt' : 'event_busy'} title={tab === 'active' ? 'Nothing active right now' : tab === 'done' ? 'Nothing completed yet' : 'Nothing cancelled'} action={tab === 'active' && <button type="button" className="btn btn-primary" onClick={() => navigate(ROUTES.customizeBooking, { state: { pick: true } })}>New booking</button>}>
             {tab === 'active' ? 'Orders and bookings you place show up here with live progress.' : 'They will appear here automatically.'}
           </EmptyState>
         </div>

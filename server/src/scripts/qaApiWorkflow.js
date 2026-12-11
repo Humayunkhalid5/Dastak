@@ -130,8 +130,12 @@ async function run() {
 
     const simplePasswordEmail = `weak-${runId}@dastak.local`;
     for (const weak of ['weak', '@123', 'Ab!1234', 'abcdefg!', 'ABCDEFG!', 'Abcdefgh1']) {
-      const rejected = await request('/auth/register', { method: 'POST', body: { name: nameMarker, email: simplePasswordEmail, password: weak }, expected: [400] });
+      const rejected = await request('/auth/register', { method: 'POST', body: { name: nameMarker, email: simplePasswordEmail, password: weak, phone: '03001112233' }, expected: [400] });
       assert(/password|letter|character/i.test(rejected.data.message), `weak password "${weak}" rejected`);
+    }
+    for (const badPhone of [undefined, '0300111223', '030011122334', '0300-111223', 'abcdefghijk']) {
+      const rejected = await request('/auth/register', { method: 'POST', body: { name: nameMarker, email: simplePasswordEmail, password: 'Monsoon-Kite-42!', ...(badPhone === undefined ? {} : { phone: badPhone }) }, expected: [400] });
+      assert(/phone/i.test(rejected.data.message), `phone ${badPhone ?? '(missing)'} rejected`);
     }
     for (const badName of ['@123', '<script>alert(1)</script>', '12345']) {
       const rejected = await request('/auth/register', { method: 'POST', body: { name: badName, email: simplePasswordEmail, password: 'Monsoon-Kite-42' }, expected: [400] });
@@ -163,7 +167,7 @@ async function run() {
     assert(customerRegistration.data.user.role === 'customer' && Boolean(customerToken), 'customer registration and session');
 
     const duplicate = await request('/auth/register', {
-      method: 'POST', body: { name: nameMarker, email: created.customerEmail, password: customerPassword }, expected: [409],
+      method: 'POST', body: { name: nameMarker, email: created.customerEmail, password: customerPassword, phone: '03001112233' }, expected: [409],
     });
     assert(/already exists/i.test(duplicate.data.message), 'duplicate account rejected');
 
@@ -186,7 +190,7 @@ async function run() {
     const missingDocuments = await request('/auth/register', {
       method: 'POST', expected: [400], body: {
         ownerName: `${nameMarker} Owner`, companyName: `${marker} Services`, email: created.companyEmail,
-        password: companyPassword, city: 'Islamabad', businessCategory: 'digital-technology', role: 'company',
+        password: companyPassword, phone: '03004445566', city: 'Islamabad', businessCategory: 'digital-technology', role: 'company',
       },
     });
     assert(/logo and business license/i.test(missingDocuments.data.message), 'company documents required');
