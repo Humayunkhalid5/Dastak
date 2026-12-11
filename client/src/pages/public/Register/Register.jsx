@@ -18,6 +18,11 @@ function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
   const passwordHint = form.password ? signupPasswordProblem(form.password) : null;
+  // Name and phone problems show under the field once the customer leaves it.
+  const [touched, setTouched] = useState({});
+  const leave = (key) => () => setTouched((current) => ({ ...current, [key]: true }));
+  const nameHint = touched.fullName && form.fullName ? personNameProblem(form.fullName, 'Full name') : null;
+  const phoneHint = touched.phone && form.phone ? phoneProblem(form.phone, { required: true }) : null;
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
   const handleSubmit = async (event) => {
@@ -53,7 +58,8 @@ function Register() {
       <form onSubmit={handleSubmit} className="grid gap-4">
         <label className="field">
           <span className="label">{t('register.fullName')}</span>
-          <input className="input" autoComplete="name" required maxLength={80} placeholder="Ali Shahzad" value={form.fullName} onChange={update('fullName')} />
+          <input className="input" autoComplete="name" required maxLength={80} placeholder="Ali Shahzad" aria-invalid={Boolean(nameHint)} value={form.fullName} onChange={update('fullName')} onBlur={leave('fullName')} />
+          <span className={nameHint ? 'hint text-danger-fg' : 'hint'}>{nameHint || 'Letters and spaces only'}</span>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="field">
@@ -62,7 +68,8 @@ function Register() {
           </label>
           <label className="field">
             <span className="label">{t('register.phone')}</span>
-            <input className="input" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={11} pattern="0[0-9]{10}" placeholder="03001234567" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value.replace(/\D/g, '').slice(0, 11) }))} />
+            <input className="input" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={11} pattern="0[0-9]{10}" placeholder="03001234567" aria-invalid={Boolean(phoneHint)} value={form.phone} onBlur={leave('phone')} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value.replace(/\D/g, '').slice(0, 11) }))} />
+            <span className={phoneHint ? 'hint text-danger-fg' : 'hint'}>{phoneHint || '11 digits, numbers only'}</span>
           </label>
         </div>
         <label className="field">

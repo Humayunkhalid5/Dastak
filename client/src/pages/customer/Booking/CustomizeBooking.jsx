@@ -231,11 +231,13 @@ function CustomizeBooking() {
   usePageChrome({
     title: orderWords ? 'New order' : 'New booking',
     subtitle: company ? `with ${company.name}` : 'Choose a company, then what you need, how and when.',
-    backTo: companyId && company ? companyRoute(company.slug || companyId) : ROUTES.bookings,
+    // Started from "New booking": going back returns to the company list on this page,
+    // not to the separate all-companies page.
+    backTo: incoming.fromPicker ? -1 : companyId && company ? companyRoute(company.slug || companyId) : ROUTES.bookings,
   });
 
   if (!companyId) {
-    return <CompanyPicker onPick={(picked) => { clearDraft(); setSelection({}); setOfferIds([]); setPickedId(picked.slug || picked._id); }} />;
+    return <CompanyPicker onPick={(picked) => { clearDraft(); setSelection({}); setOfferIds([]); setPickedId(''); navigate(ROUTES.customizeBooking, { state: { companyId: picked.slug || picked._id, companyName: picked.name, fromPicker: true } }); }} />;
   }
   if (companyLoading) return <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]"><div className="grid gap-4"><Skeleton className="h-48 rounded-2xl" /><Skeleton className="h-40 rounded-2xl" /></div><Skeleton className="h-80 rounded-2xl" /></div>;
   if (companyError || !company) return <div className="card"><EmptyState icon="storefront" title="This company can't take bookings right now" action={<button type="button" className="btn btn-primary" onClick={changeCompany}>Choose another company</button>}>{companyError?.message}</EmptyState></div>;

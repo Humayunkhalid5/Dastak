@@ -149,7 +149,7 @@ exports.register = async (req, res) => {
   const personName = name || ownerName;
   const problem = personNameProblem(personName, role === 'company' ? 'Owner name' : 'Name')
     || (role === 'company' ? businessNameProblem(companyName, 'Company name') : null)
-    || phoneProblem(phone)
+    || phoneProblem(phone, { required: true })
     || ([address, city, description, registrationNumber].some((value) => value !== undefined && value !== null && typeof value !== 'string') ? 'Some fields have an invalid format' : null)
     || require('../utils/credentials').signupPasswordProblem(password);
   if (problem) return res.status(400).json({ message: problem });

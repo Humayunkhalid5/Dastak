@@ -17,12 +17,12 @@ const { coverImageFor, GENERATED_COVER, MANAGED_COVER } = require('./coverImages
 const { seedIndustries, ensureMajorCityCoverage, pruneGenericStock } = require('./industrySeed');
 
 const providers = [
-  { name: 'Lahore Home Solutions', slug: 'lahore-home-solutions-main', city: 'Lahore', province: 'Punjab', location: 'Gulberg III, Lahore', email: 'company@dastak.local', phone: '+92 42 35781234', description: 'Verified home, installation, and repair services for Lahore clients.', businessCategory: 'field-services', rating: 4.8 },
-  { name: 'Karachi Product Hub', slug: 'karachi-product-hub-main', city: 'Karachi', province: 'Sindh', location: 'Korangi Industrial Area, Karachi', email: 'hello@karachiproducthub.pk', phone: '+92 21 35124880', description: 'Retail products, add-ons, and client service packages across Karachi.', businessCategory: 'retail-products', rating: 4.7 },
-  { name: 'Capital Business Services', slug: 'capital-auto-response', city: 'Islamabad', province: 'Islamabad Capital Territory', location: 'I-9 Industrial Area, Islamabad', email: 'ops@capitalresponse.pk', phone: '+92 51 4439821', description: 'Professional business support, digital setup, and service fulfillment in Islamabad.', businessCategory: 'professional-services', rating: 4.6 },
-  { name: 'Multan Smart Services', slug: 'multan-commercial-motors', city: 'Multan', province: 'Punjab', location: 'Bosan Road, Multan', email: 'service@multanmotors.pk', phone: '+92 61 6512210', description: 'Local product, home service, and customer support packages in South Punjab.', businessCategory: 'digital-technology', rating: 4.5 },
-  { name: 'Peshawar Service Market', slug: 'peshawar-roadworks', city: 'Peshawar', province: 'Khyber Pakhtunkhwa', location: 'Hayatabad, Peshawar', email: 'dispatch@roadworks.pk', phone: '+92 91 5812234', description: 'Trusted company offers, client requests, and staff assignment workflows.', businessCategory: 'oil-energy', rating: 4.6 },
-  { name: 'Quetta Digital & Retail', slug: 'quetta-digital-retail-main', city: 'Quetta', province: 'Balochistan', location: 'Airport Road, Quetta', email: 'care@quettadigital.pk', phone: '+92 81 2821440', description: 'Digital services, retail product offers, and verified local support in Quetta.', businessCategory: 'digital-technology', rating: 4.4 },
+  { name: 'Lahore Home Solutions', slug: 'lahore-home-solutions-main', ownerName: 'Ali Murtaza', city: 'Lahore', province: 'Punjab', location: 'Gulberg III, Lahore', email: 'info@lahorehomesolutions.pk', phone: '+92 42 35781234', description: 'Verified home, installation, and repair services for Lahore clients.', businessCategory: 'field-services', rating: 4.8 },
+  { name: 'Karachi Product Hub', slug: 'karachi-product-hub-main', ownerName: 'Usman Siddiqui', ownerEmail: 'usman.siddiqui@karachiproducthub.pk', city: 'Karachi', province: 'Sindh', location: 'Korangi Industrial Area, Karachi', email: 'hello@karachiproducthub.pk', phone: '+92 21 35124880', description: 'Retail products, add-ons, and client service packages across Karachi.', businessCategory: 'retail-products', rating: 4.7 },
+  { name: 'Capital Business Services', slug: 'capital-auto-response', ownerName: 'Ayesha Raza', ownerEmail: 'ayesha.raza@capitalbusiness.pk', city: 'Islamabad', province: 'Islamabad Capital Territory', location: 'I-9 Industrial Area, Islamabad', email: 'ops@capitalresponse.pk', phone: '+92 51 4439821', description: 'Professional business support, digital setup, and service fulfillment in Islamabad.', businessCategory: 'professional-services', rating: 4.6 },
+  { name: 'Multan Smart Services', slug: 'multan-commercial-motors', ownerName: 'Bilal Ahmed', ownerEmail: 'bilal.ahmed@multansmart.pk', city: 'Multan', province: 'Punjab', location: 'Bosan Road, Multan', email: 'service@multanmotors.pk', phone: '+92 61 6512210', description: 'Local product, home service, and customer support packages in South Punjab.', businessCategory: 'digital-technology', rating: 4.5 },
+  { name: 'Peshawar Service Market', slug: 'peshawar-roadworks', ownerName: 'Imran Khan', ownerEmail: 'imran.khan@peshawarmarket.pk', city: 'Peshawar', province: 'Khyber Pakhtunkhwa', location: 'Hayatabad, Peshawar', email: 'dispatch@roadworks.pk', phone: '+92 91 5812234', description: 'Trusted company offers, client requests, and staff assignment workflows.', businessCategory: 'oil-energy', rating: 4.6 },
+  { name: 'Quetta Digital & Retail', slug: 'quetta-digital-retail-main', ownerName: 'Naveed Baloch', ownerEmail: 'naveed.baloch@quettadigital.pk', city: 'Quetta', province: 'Balochistan', location: 'Airport Road, Quetta', email: 'care@quettadigital.pk', phone: '+92 81 2821440', description: 'Digital services, retail product offers, and verified local support in Quetta.', businessCategory: 'digital-technology', rating: 4.4 },
 ];
 
 const cityGroups = {
@@ -326,7 +326,7 @@ async function bootstrap() {
           city: mainCompany.city,
           company: mainCompany._id,
         },
-        $setOnInsert: { name: `${mainCompany.name} Owner`, email: demo.companyEmail },
+        $setOnInsert: { name: 'Ali Murtaza', email: demo.companyEmail },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ) : null;
@@ -359,7 +359,7 @@ async function bootstrap() {
         },
         // The main demo owner gets its password from $set above; setting it in both
         // would make MongoDB reject the upsert on a fresh database.
-        $setOnInsert: { name: `${data.name} Owner`, email: ownerEmail, ...(ownerEmail === demo.companyEmail ? {} : { password: companyPassword }) },
+        $setOnInsert: { name: data.ownerName || `${data.name} Owner`, email: ownerEmail, ...(ownerEmail === demo.companyEmail ? {} : { password: companyPassword }) },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
