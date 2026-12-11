@@ -16,7 +16,7 @@ function applyTheme(theme) {
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.classList.toggle('dark', theme === 'dark');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0B0F15' : '#F3F8FC');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0C0E12' : '#F6F7F9');
 }
 
 export function ThemeProvider({ children }) {

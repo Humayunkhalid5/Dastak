@@ -7,17 +7,17 @@ export default function AuthShell({ title, subtitle, children, aside, wide = fal
   return (
     <div className={`mx-auto grid min-h-[calc(100vh-64px)] max-w-[1200px] gap-10 px-4 py-10 sm:px-6 ${wide ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'} lg:items-center`}>
       <section className={`mx-auto w-full ${wide ? 'max-w-3xl' : 'max-w-[420px]'} animate-rise-in`}>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{title}</h1>
+        <h1 className="text-[32px] font-bold leading-[1.1]">{title}</h1>
         {subtitle && <p className="mt-2 text-[14.5px] text-muted">{subtitle}</p>}
         <div className="mt-8">{children}</div>
       </section>
       {!wide && (
-        <aside className="auth-aside relative hidden overflow-hidden rounded-[28px] p-10 lg:block" aria-hidden="true">
+        <aside className="auth-aside grain relative hidden overflow-hidden rounded-[32px] p-10 lg:block" aria-hidden="true">
           <div className="relative flex h-full min-h-[520px] flex-col justify-between">
             <Link to="/" className="w-fit"><Logo size={28} /></Link>
             {aside || (
               <div>
-                <p className="max-w-[22ch] text-[30px] font-bold leading-[1.15] tracking-tight text-ink">Book, track and pay in one place.</p>
+                <p className="display max-w-[16ch] text-[40px] font-bold leading-[1.05] text-ink">Book, track and pay in one place.</p>
                 <div className="card mt-10 p-5">
                   <div className="flex items-center justify-between gap-3 text-[13px]">
                     <span className="truncate font-semibold text-ink">Panel replacement · DST-1932</span>
