@@ -25,3 +25,6 @@ server/exports/
 
 # Local screenshots
 _shots/
+
+# Local sign-in lists (passwords) never go to git
+*.local.md
