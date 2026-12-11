@@ -28,7 +28,7 @@ export default function CompanyServices() {
   const writeDescription = async () => {
     setWriting(true);
     try {
-      const { description } = await api.post('/ai/write/service-description', { name: form.name, category: form.category, price: form.price, notes: form.description });
+      const { description } = await api.post('/ai/write/service-description', { name: form.name, category: form.category, price: form.price, unit: form.unit, notes: form.description });
       if (description) setForm((current) => ({ ...current, description: description.slice(0, 800) }));
     } catch (requestError) { setFormError(requestError.message); }
     finally { setWriting(false); }

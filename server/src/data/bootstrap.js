@@ -154,6 +154,32 @@ function logDemoAccounts(demo) {
   }
 }
 
+// The database is the owner's: once it holds companies, a normal start never
+// re-seeds, resets passwords, merges, prunes or overwrites anything. Only what
+// is missing (the Super Admin, the city list, indexes) is added. To rebuild
+// the demo data on purpose, start once with FORCE_BOOTSTRAP=true.
+async function keepExistingData() {
+  if (process.env.FORCE_BOOTSTRAP === 'true') return false;
+  return (await Company.estimatedDocumentCount()) > 0;
+}
+
+async function keepDatabaseAsIs() {
+  try {
+    await Promise.all([Company.syncIndexes(), Booking.syncIndexes(), Payment.syncIndexes(), Service.syncIndexes(), Technician.syncIndexes(), Inventory.syncIndexes(), Review.syncIndexes()]);
+  } catch (error) {
+    console.warn(`Index maintenance skipped: ${error.message}`);
+  }
+  if (process.env.NODE_ENV === 'production') {
+    const admin = await User.findOne({ role: 'super-admin' }).select('email').lean();
+    if (!admin) console.warn('No Super Admin exists. Run npm --prefix server run set-admin with the production MONGODB_URI.');
+  } else {
+    await ensureAdmin();
+  }
+  const cities = await seedCities(); // adds missing cities only ($setOnInsert)
+  console.log(`Existing database kept as is (${cities.length} Pakistan cities). No seed data was changed or deleted.`);
+  return null;
+}
+
 async function bootstrap() {
   // Migrate the early sparse indexes: MongoDB indexes explicit null values, so
   // old development data could violate idempotency uniqueness on startup.
@@ -161,6 +187,7 @@ async function bootstrap() {
   await Payment.collection.updateMany({ idempotencyKey: null }, { $unset: { idempotencyKey: 1 } });
   // Early chat threads were stored with a real service snapshot, so they showed
   // up as PKR 0 jobs in request and dispatch queues. They are inquiries.
+  if (await keepExistingData()) return keepDatabaseAsIs();
   await Booking.collection.updateMany(
     { reference: /^DST-CHAT-/, 'serviceSnapshot.category': { $ne: 'Inquiry' }, 'pricing.finalTotal': 0 },
     { $set: { 'serviceSnapshot.name': 'General company inquiry', 'serviceSnapshot.category': 'Inquiry', 'serviceSnapshot.price': 0 } },

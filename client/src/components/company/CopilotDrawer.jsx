@@ -55,13 +55,16 @@ export default function CopilotDrawer({ isOpen, onClose }) {
   const inputRef = useRef(null);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, loading]);
+  // onClose may be a new function on each parent render; keep focus put while typing.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
   useEffect(() => {
     if (!isOpen) return undefined;
     window.setTimeout(() => inputRef.current?.focus(), 60);
-    const onKey = (event) => { if (event.key === 'Escape') onClose(); };
+    const onKey = (event) => { if (event.key === 'Escape') onCloseRef.current?.(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const send = async (custom) => {
     const text = (custom || input).trim();

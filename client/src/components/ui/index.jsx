@@ -172,16 +172,21 @@ export function Tabs({ tabs, value, onChange, className = '' }) {
 /* ------------------------------------------------------------------ modal */
 export function Modal({ open, onClose, title, description, children, footer, size = 'md', dismissible = true }) {
   const panelRef = useRef(null);
+  // Parents usually pass a new onClose on every render (onClose={() => ...}).
+  // Read it through a ref so typing in the form does not re-run the effect
+  // below, which would move focus back to the first field after each key.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
-    const onKey = (event) => { if (event.key === 'Escape' && dismissible) onClose?.(); };
+    const onKey = (event) => { if (event.key === 'Escape' && dismissible) onCloseRef.current?.(); };
     document.addEventListener('keydown', onKey);
     const original = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.setTimeout(() => panelRef.current?.querySelector('input,textarea,select,button[data-autofocus]')?.focus(), 30);
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = original; previous?.focus?.(); };
-  }, [open, onClose, dismissible]);
+  }, [open, dismissible]);
   if (!open) return null;
   const width = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return createPortal(
