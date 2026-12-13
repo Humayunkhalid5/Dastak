@@ -350,9 +350,11 @@ function Kpi({ icon, label, value, delta, tone = 'blue', series = [], onClick })
       <span className="kpi__head">
         <span className="kpi__tile" aria-hidden="true"><Icon name={icon} fill /></span>
         <span className="kpi__label">{label}</span>
+      </span>
+      <span className="kpi__row">
+        <b className="kpi__value">{value}</b>
         <Sparkline values={series} />
       </span>
-      <b className="kpi__value">{value}</b>
       {delta !== null && delta !== undefined && (
         <span className="kpi__foot">
           {delta === 'new'
@@ -1158,9 +1160,14 @@ function Console({ user, setUser }) {
           ))}
         </nav>
         <div className="sidebar-foot">
+          <button type="button" className="help-card" onClick={() => setSection('support')}>
+            <Icon name="help" />
+            <span><b>Need help?</b><small>Support inbox</small></span>
+            <Icon name="arrow_forward" />
+          </button>
           <div className="operator">
             <span className="avatar">{initials(user.name)}</span>
-            <span style={{ flex: 1, minWidth: 0 }}><b>{user.name}</b><small>{user.email}</small></span>
+            <span style={{ flex: 1, minWidth: 0 }}><b>{user.name}</b><small>Super Admin · {user.email}</small></span>
             <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={logout} title="Sign out" aria-label="Sign out"><Icon name="logout" /></button>
           </div>
         </div>
