@@ -10,6 +10,7 @@ process.env.PAYMENT_WEBHOOK_SECRET = 'test-webhook-secret-123';
 process.env.HUMAN_REVIEW_TIMEOUT_SECONDS = '120';
 process.env.STATIC_RAAST_QR_PAYLOAD = '';
 process.env.MERCHANT_RAAST_ID = '03001234567';
+process.env.MERCHANT_IBAN = ''; // the test QR, whatever the local server/.env holds
 
 const raast = require('../src/payments/raast');
 
@@ -39,6 +40,16 @@ test('Raast P2P wallet QR (Easypaisa): amount in tag 05, expiry in tag 07, CRC i
   const again = raast.dynamicPayload(dynamic, 99.01);
   assert.ok(again.includes('050599.01') && !again.includes('2713.57') && !again.includes('0712'), 'old amount and expiry replaced');
   assert.throws(() => raast.dynamicPayload('00020201021110046EB9', 10), /IBAN/);
+});
+
+test('a real IBAN alone gives a scannable Raast QR; placeholders stay a test QR', () => {
+  const wallet = '0002020102110202000424PK71TMFB000000007779946110046EB9';
+  assert.equal(raast.validIban('PK71 TMFB 0000 0000 7779 9461'), 'PK71TMFB0000000077799461');
+  assert.equal(raast.validIban('PK00MEZN0000000000000000'), null, 'placeholder fails the mod-97 check');
+  assert.equal(raast.p2pFromIban('PK71TMFB0000000077799461'), wallet, 'same text the wallet app prints');
+  assert.deepEqual(raast.staticPayload({ MERCHANT_IBAN: 'PK71TMFB0000000077799461' }), { payload: wallet, demo: false });
+  assert.equal(raast.staticPayload({ MERCHANT_IBAN: 'PK00MEZN0000000000000000' }).demo, true);
+  assert.equal(raast.staticPayload({ STATIC_RAAST_QR_PAYLOAD: wallet, MERCHANT_IBAN: 'x' }).payload, wallet);
 });
 
 test('bank alert parser: amount, TID, sender, channel and credit wording', () => {
@@ -253,14 +264,16 @@ test('Super Admin approves and rejects; ledger search and filters', async (t) =>
       [{ receivedAmount: 'abc', tid: 'ABC12345' }, /amount/i],
       [{ receivedAmount: due }, /TID/],
       [{ receivedAmount: due, tid: 'x' }, /TID/],
-      [{ receivedAmount: 1, tid: 'ABC12345' }, /less than/i],
-      [{ receivedAmount: due + 5, tid: 'ABC12345' }, /note/i],
+      // No bank alert: the customer's TID is unverified, so the admin must confirm they checked the app.
+      [{ receivedAmount: due, tid: 'ABC12345', note: 'Looks fine' }, /not verified/i],
+      [{ receivedAmount: 1, tid: 'ABC12345', checkedInApp: true }, /less than/i],
+      [{ receivedAmount: due + 5, tid: 'ABC12345', checkedInApp: true }, /note/i],
     ]) {
       const refused = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, body);
       assert.ok([400, 409].includes(refused.status), JSON.stringify(body));
       assert.match(refused.body.message, pattern);
     }
-    const approved = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC12345', note: 'Checked in the bank app' });
+    const approved = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC12345', note: 'Checked in the bank app', checkedInApp: true });
     assert.equal(approved.status, 200, JSON.stringify(approved.body));
     assert.equal(approved.body.entry.verifiedBy, 'HUMAN_ADMIN (admin@raast.test)');
     assert.equal(approved.body.entry.tid, 'ABC12345');

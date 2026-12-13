@@ -78,7 +78,7 @@ Customers pay for each booking up front by Raast transfer to one Dastak account.
 1. In your bank app (or JazzCash/Easypaisa merchant app), open **Raast > My QR** and save the QR image.
 2. Decode it to text at any QR reader (for example https://zxing.org/w/decode.jspx). The text starts with `000201`.
 3. In `server/.env`:
-   - `STATIC_RAAST_QR_PAYLOAD=000201...` (the whole decoded text). Until this is set, customers see a test QR and are told to use the details instead.
+   - `STATIC_RAAST_QR_PAYLOAD=000201...` (the whole decoded text). Optional: if you leave it empty, the QR is built from `MERCHANT_IBAN`, which is enough for Raast. With neither a QR text nor a real IBAN, customers see a test QR and are told to use the details instead.
    - `MERCHANT_RAAST_ID=03xxxxxxxxx` (the mobile number or Raast ID linked to the account)
    - `MERCHANT_IBAN=PKxx....`
    - `MERCHANT_ACCOUNT_TITLE=` (exactly as the bank shows it)

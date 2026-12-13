@@ -38,6 +38,52 @@ function Stepper({ value, onChange, max = 999, label }) {
 }
 
 /** Step 0 when the customer starts from "New booking": every company, searchable, right here. */
+// Why "Use my location" did not work, and what to do about it. Shown once, inline.
+const LOCATION_HELP = {
+  denied: {
+    title: 'Location is blocked for this site',
+    text: 'Your browser did not ask because location is blocked here (or the pop-up was closed a few times, so it stopped asking).',
+    steps: [
+      'Click the icon at the left of the address bar (the lock or the settings icon next to the web address).',
+      'Find "Location", set it to "Allow" (or click "Reset permission").',
+      'Reload the page and press "Use my location" again.',
+      'On Windows, also check Settings > Privacy & security > Location: "Location services" and "Let desktop apps access your location" must be on.',
+    ],
+  },
+  unavailable: {
+    title: 'Your device could not find your location',
+    text: 'Location services may be turned off on this device.',
+    steps: [
+      'Windows: Settings > Privacy & security > Location, turn on "Location services" and "Let desktop apps access your location".',
+      'Phone: turn on Location (GPS) in quick settings.',
+      'Then try again, or just type your address.',
+    ],
+  },
+  timeout: { title: 'Finding your location took too long', text: 'Try again near a window or with Wi-Fi on, or type your address.', steps: [] },
+  insecure: { title: 'Location needs a secure page', text: 'Browsers only share location on https pages or on localhost. Open the site with https, or type your address.', steps: [] },
+  unsupported: { title: 'This browser cannot share location', text: 'Type your address instead.', steps: [] },
+};
+
+function LocationHelp({ kind, onRetry, onClose }) {
+  const help = LOCATION_HELP[kind] || LOCATION_HELP.unavailable;
+  return (
+    <div role="alert" className="mt-3 rounded-2xl border border-warning/40 bg-warning-soft/40 p-4 text-[12.5px]">
+      <div className="flex items-start gap-2">
+        <span className="material-symbols-outlined text-[18px] text-warning-fg">location_off</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-ink">{help.title}</p>
+          <p className="text-muted">{help.text}</p>
+          {help.steps.length > 0 && <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted">{help.steps.map((step) => <li key={step}>{step}</li>)}</ol>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {kind !== 'insecure' && kind !== 'unsupported' && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Try again</button>}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Type my address instead</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CompanyPicker({ onPick }) {
   const [search, setSearch] = useState('');
   const { data, loading, error } = useLiveQuery('/companies?limit=200', { events: ['marketplace:updated'] });
@@ -96,6 +142,7 @@ function CustomizeBooking() {
   const [address, setAddress] = useState(resume?.serviceLocation?.address ?? (user?.address || ''));
   const [coords, setCoords] = useState(resume?.serviceLocation?.lat ? { lat: resume.serviceLocation.lat, lng: resume.serviceLocation.lng } : null);
   const [locating, setLocating] = useState(false);
+  const [locationHelp, setLocationHelp] = useState(null);
   const [urgent, setUrgent] = useState(Boolean(resume?.urgent));
   const [date, setDate] = useState(() => resume?.date || localDateInput(new Date(Date.now() + 86400000)));
   const [time, setTime] = useState(resume?.time || '11:00');
@@ -158,28 +205,46 @@ function CustomizeBooking() {
     return { ...current, [item.id]: item.stock > 0 ? Math.min(next, item.stock) : next };
   });
 
-  const useMyLocation = () => {
+  // "Use my location". Problems are shown once, inline under the field (not a new toast
+  // on every click), with steps to fix them.
+  const useMyLocation = async () => {
+    if (locating) return;
+    setLocationHelp(null);
     // Browsers only share location on https pages (and http://localhost).
-    if (!window.isSecureContext) { toast.error('Your browser only shares your location on a secure (https) page. Type your address instead.'); return; }
-    if (!('geolocation' in navigator)) { toast.error('Location is not available in this browser. Type your address instead.'); return; }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(async ({ coords: position }) => {
-      const { latitude, longitude } = position;
-      setCoords({ lat: latitude, lng: longitude });
-      try {
-        const result = await api.get(`/geo/reverse?lat=${latitude.toFixed(6)}&lng=${longitude.toFixed(6)}`);
-        setAddress(result.address);
-        toast.success('Address filled in from your location. Add your house or flat number if it is missing.');
-      } catch (lookupError) {
-        setAddress((current) => current.trim() || `Near ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
-        toast.info(lookupError.message);
-      } finally {
-        setLocating(false);
+    if (!window.isSecureContext) { setLocationHelp('insecure'); return; }
+    if (!('geolocation' in navigator)) { setLocationHelp('unsupported'); return; }
+    // If the site is already blocked, the browser will not ask again: explain how to unblock it.
+    try {
+      const status = await navigator.permissions?.query({ name: 'geolocation' });
+      if (status) {
+        status.onchange = () => { if (status.state !== 'denied') setLocationHelp(null); };
+        if (status.state === 'denied') { setLocationHelp('denied'); return; }
       }
-    }, (geoError) => {
+    } catch { /* Permissions API not available: just ask. */ }
+    setLocating(true);
+    const ask = (highAccuracy) => navigator.geolocation.getCurrentPosition(onPosition, (geoError) => {
+      // GPS can be slow or missing on laptops: try once more with Wi-Fi / network location.
+      if (highAccuracy && (geoError.code === 2 || geoError.code === 3)) { ask(false); return; }
       setLocating(false);
-      toast.error({ 1: 'Location permission was denied. Allow it in your browser settings, or type your address.', 2: 'Your location is unavailable right now. Type your address instead.', 3: 'Finding your location took too long. Try again or type your address.' }[geoError.code] || 'Could not get your location.');
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      setLocationHelp({ 1: 'denied', 2: 'unavailable', 3: 'timeout' }[geoError.code] || 'unavailable');
+    }, { enableHighAccuracy: highAccuracy, timeout: highAccuracy ? 10000 : 15000, maximumAge: 60000 });
+    ask(true);
+  };
+
+  const onPosition = async ({ coords: position }) => {
+    setLocationHelp(null);
+    const { latitude, longitude } = position;
+    setCoords({ lat: latitude, lng: longitude });
+    try {
+      const result = await api.get(`/geo/reverse?lat=${latitude.toFixed(6)}&lng=${longitude.toFixed(6)}`);
+      setAddress(result.address);
+      toast.success('Address filled in from your location. Add your house or flat number if it is missing.');
+    } catch (lookupError) {
+      setAddress((current) => current.trim() || `Near ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
+      toast.info(lookupError.message);
+    } finally {
+      setLocating(false);
+    }
   };
 
   const draft = () => ({
@@ -311,6 +376,7 @@ function CustomizeBooking() {
               </label>
               <button type="button" onClick={useMyLocation} disabled={locating} className="btn btn-secondary h-11">{locating ? <Spinner /> : <span className="material-symbols-outlined">my_location</span>}{locating ? 'Finding you…' : 'Use my location'}</button>
             </div>
+            {locationHelp && <LocationHelp kind={locationHelp} onRetry={useMyLocation} onClose={() => setLocationHelp(null)} />}
             {coords && hasAddress && <p className="mt-2 flex items-center gap-1 text-[12.5px] text-success-fg"><span className="material-symbols-outlined text-[16px]">check_circle</span>Exact location attached: staff can navigate straight to you.</p>}
             {!hasAddress && <p className="mt-2 text-[12.5px] text-subtle">Without a location, visits to your address{options.includes('delivery') ? ' and delivery' : ''} are not available.</p>}
           </Step>
@@ -366,10 +432,19 @@ function CustomizeBooking() {
             <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${urgent ? 'bg-danger text-white' : 'bg-sunken text-subtle'}`}><span className="material-symbols-outlined text-[19px]">bolt</span></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] font-semibold text-ink">Urgent: as soon as possible</span>
-              <span className="block text-[12.5px] text-muted">For emergencies. The business gets an urgent alert and you are booked for right now.</span>
+              <span className="block text-[12.5px] text-muted">For emergencies, like a burst pipe or no power. Same price, no extra charge: the business is just told to come first.</span>
             </span>
             <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 ${urgent ? 'border-danger bg-danger text-white' : 'border-line-strong'}`}>{urgent && <span className="material-symbols-outlined text-[15px]">check</span>}</span>
           </button>
+          <div className={`mb-4 rounded-2xl border px-4 py-3 text-[12.5px] ${urgent ? 'border-danger/30 bg-danger-soft/30' : 'border-line bg-sunken/50'}`}>
+            <p className="mb-1.5 font-semibold text-ink">How urgent works</p>
+            <ul className="grid gap-1 text-muted">
+              <li className="flex gap-2"><span className="material-symbols-outlined text-[16px] text-subtle">schedule</span><span><b className="font-medium text-ink">Time:</b> booked for right now instead of a date and time you pick. The business gets an urgent alert and sees it at the top of its list.</span></li>
+              <li className="flex gap-2"><span className="material-symbols-outlined text-[16px] text-subtle">payments</span><span><b className="font-medium text-ink">Cost:</b> no urgent fee. You pay exactly the prices shown, nothing more.</span></li>
+              <li className="flex gap-2"><span className="material-symbols-outlined text-[16px] text-subtle">lightbulb</span><span><b className="font-medium text-ink">Example:</b> {lines.length ? `${lines[0].name}${lines.length > 1 ? ` and ${lines.length - 1} more` : ''} costs ${formatCurrency(sum.total)} either way. Marked urgent, the total stays ${formatCurrency(sum.total)}, and the business is asked to come as soon as it can.` : `a ${formatCurrency(3500)} repair visit costs ${formatCurrency(3500)} either way. Marked urgent, it still costs ${formatCurrency(3500)}, and the business is asked to come as soon as it can.`}</span></li>
+              <li className="flex gap-2"><span className="material-symbols-outlined text-[16px] text-subtle">chat</span><span><b className="font-medium text-ink">If they can't come now:</b> they tell you in chat or suggest another time, and you can still cancel.</span></li>
+            </ul>
+          </div>
           {!urgent && (
             <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start">
               <label className="field">

@@ -33,9 +33,13 @@ function approveProblems(form, raast = {}) {
   else if (due && amount > due * 2 + 1) out.amount = `Far more than the Rs. ${due.toFixed(2)} due. Check the amount`;
   if (!tid) out.tid = 'Required: the TID from the bank alert or app';
   else if (!/^[A-Za-z0-9-]{5,40}$/.test(tid)) out.tid = '5 to 40 letters, numbers or dashes';
+  const alertTid = raast?.transcript ? String(raast.tid || '').toUpperCase() : '';
+  if (!out.tid && alertTid && tid.toUpperCase() !== alertTid) out.tid = `Does not match the bank alert TID ${alertTid}`;
   out.differs = !out.amount && due > 0 && Math.abs(amount - due) > 0.009;
   if (out.differs && note.length < 5) out.note = `The amount differs from the Rs. ${due.toFixed(2)} due. Say why you approve it`;
-  out.any = out.amount || out.tid || out.note;
+  // No bank alert: nothing has checked the TID, so the admin must confirm they saw the money.
+  if (!raast?.transcript && !form.checkedInApp) out.checked = 'Tick this after you find the payment in the app';
+  out.any = out.amount || out.tid || out.note || out.checked;
   return out;
 }
 
@@ -67,7 +71,11 @@ export function PaymentChecks({ data, api, toast, reload }) {
   const start = (kind, item) => {
     if (kind === 'approve') {
       const r = item.raast || {};
-      setForm({ receivedAmount: r.receivedAmount ?? r.payableAmount ?? '', tid: r.tid || r.proof?.tid || '', note: '' });
+      // Prefill only what a bank alert confirmed. The customer's TID is just their claim,
+      // so without an alert the admin types the TID and amount they see in the app.
+      setForm(r.transcript
+        ? { receivedAmount: r.receivedAmount ?? r.payableAmount ?? '', tid: r.tid || '', note: '', checkedInApp: false }
+        : { receivedAmount: '', tid: '', note: '', checkedInApp: false });
     } else setForm({ reason: '', bookingId: '' });
     setAction({ kind, ...(kind === 'attach' ? { alert: item } : { booking: item }) });
   };
@@ -76,7 +84,7 @@ export function PaymentChecks({ data, api, toast, reload }) {
     setBusy(true);
     try {
       if (action.kind === 'approve') {
-        const { entry } = await api(`/payment-checks/${action.booking._id}/approve`, { method: 'POST', body: JSON.stringify({ receivedAmount: String(form.receivedAmount).trim(), tid: String(form.tid || '').trim(), note: String(form.note || '').trim() }) });
+        const { entry } = await api(`/payment-checks/${action.booking._id}/approve`, { method: 'POST', body: JSON.stringify({ receivedAmount: String(form.receivedAmount).trim(), tid: String(form.tid || '').trim(), note: String(form.note || '').trim(), checkedInApp: Boolean(form.checkedInApp) }) });
         toast(`${action.booking.reference} approved. Ledger ${entry.entryId}`);
       } else if (action.kind === 'reject') {
         await api(`/payment-checks/${action.booking._id}/reject`, { method: 'POST', body: JSON.stringify({ reason: form.reason }) });
@@ -120,7 +128,7 @@ export function PaymentChecks({ data, api, toast, reload }) {
               <td>{b.company?.name}</td>
               <td className="num"><b>{pkr(r.payableAmount)}</b><small>base {pkr(r.baseAmount)}</small></td>
               <td>{r.transcript ? <><b className="num" style={mismatch ? { color: 'rgb(var(--danger))' } : undefined}>{pkr(r.receivedAmount)}</b><small className="mono">{r.tid || 'no TID'} · {r.channel}</small><small>{r.senderInfo}</small></> : <span className="subtle">No alert yet</span>}</td>
-              <td>{r.proof?.submittedAt ? <>{r.proof.tid ? <span className="mono">{r.proof.tid}</span> : <span className="subtle">No TID</span>}{r.proof.screenshotUrl && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProof(r.proof.screenshotUrl)}><Icon name="image" />Screenshot</button>}</> : <span className="subtle">—</span>}</td>
+              <td>{r.proof?.submittedAt ? <>{r.proof.tid ? <span className="mono">{r.proof.tid}</span> : <span className="subtle">No TID</span>}{r.proof.tid && (r.transcript ? (String(r.tid || '').toUpperCase() === r.proof.tid ? <small style={{ color: 'rgb(var(--success-fg))' }}>Matches bank alert</small> : <small style={{ color: 'rgb(var(--danger-fg))' }}>Does not match bank alert</small>) : <small style={{ color: 'rgb(var(--warning-fg))' }}>Not verified: no bank alert</small>)}{r.proof.screenshotUrl && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProof(r.proof.screenshotUrl)}><Icon name="image" />Screenshot</button>}</> : <span className="subtle">—</span>}</td>
               <td><State value={r.state} />{left != null && <small className="num">AI takes over in {Math.floor(left / 60000)}:{String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}</small>}{r.reviewReason && <small>{r.reviewReason}</small>}{r.aiReasoning && r.state === 'NEEDS_MANUAL_REVIEW' && r.aiReasoning !== r.reviewReason && <small>AI: {r.aiReasoning}</small>}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 <button type="button" className="btn btn-sm btn-success" onClick={() => start('approve', b)}><Icon name="check" />Approve</button>
@@ -166,8 +174,18 @@ export function PaymentChecks({ data, api, toast, reload }) {
         {action?.kind === 'approve' && (
           <div style={{ display: 'grid', gap: 12 }}>
             <p className="subtle" style={{ margin: 0 }}>Amount due: <b className="num">{pkr(action.booking.raast?.payableAmount)}</b></p>
+            {!action.booking.raast?.transcript && (
+              <div style={{ padding: 12, borderRadius: 12, border: '1px solid rgb(var(--danger-line))', background: 'rgb(var(--danger-soft))', fontSize: 13 }}>
+                <b style={{ color: 'rgb(var(--danger-fg))' }}>Not verified: no bank alert has arrived for this payment.</b>
+                <p style={{ margin: '4px 0 0' }}>{action.booking.raast?.proof?.tid ? <>The customer typed TID <span className="mono">{action.booking.raast.proof.tid}</span>, but nothing has checked it. Anyone can type any number.</> : 'The customer has not given a TID.'} Open the Easypaisa or bank app, find this payment, and type the TID and amount you see <b>there</b>. If you cannot find it, reject the payment.</p>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 8 }}>
+                  <input type="checkbox" checked={Boolean(form.checkedInApp)} onChange={(event) => setForm({ ...form, checkedInApp: event.target.checked })} />
+                  <span>I found this payment in the account app and the money has arrived.</span>
+                </label>
+              </div>
+            )}
             <label className="field"><span className="label">Amount received (Rs.)</span><input className="input" inputMode="decimal" value={form.receivedAmount} onChange={(event) => setForm({ ...form, receivedAmount: event.target.value.replace(/[^\d.]/g, '').slice(0, 11) })} />{showErr(approveProblems(form, action.booking.raast).amount)}</label>
-            <label className="field"><span className="label">Transaction ID (TID)</span><input className="input mono" value={form.tid} maxLength={40} onChange={(event) => setForm({ ...form, tid: event.target.value.replace(/[^A-Za-z0-9-]/g, '') })} placeholder="From the bank alert or the customer" />{showErr(approveProblems(form, action.booking.raast).tid)}</label>
+            <label className="field"><span className="label">Transaction ID (TID)</span><input className="input mono" value={form.tid} maxLength={40} onChange={(event) => setForm({ ...form, tid: event.target.value.replace(/[^A-Za-z0-9-]/g, '') })} placeholder={action.booking.raast?.transcript ? 'From the bank alert' : 'Type the TID you see in the app'} />{showErr(approveProblems(form, action.booking.raast).tid)}</label>
             <label className="field"><span className="label">{approveProblems(form, action.booking.raast).differs ? 'Note (required: why approve a different amount?)' : 'Note (optional)'}</span><input className="input" value={form.note} maxLength={300} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="e.g. Checked in the HBL app" />{showErr(approveProblems(form, action.booking.raast).note)}</label>
             {action.booking.raast?.transcript?.rawTranscript && <pre className="transcript">{action.booking.raast.transcript.rawTranscript}</pre>}
           </div>

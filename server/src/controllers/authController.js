@@ -276,11 +276,12 @@ exports.finishOAuth = async (req, res) => {
         role: 'customer',
         avatar: await pictureForProfile(profile.picture),
         [config.idField]: String(profile.sub),
+        lastLoginAt: new Date(),
       });
     } else {
       if (user.status !== 'active') return oauthFailure(res, 'This account is suspended');
       user[config.idField] = String(profile.sub);
-      if ((!user.avatar || /^https:\/\/media\.licdn\.com\//.test(user.avatar)) && profile.picture) user.avatar = await pictureForProfile(profile.picture);
+      if (!user.avatar && profile.picture) user.avatar = await pictureForProfile(profile.picture);
       user.lastLoginAt = new Date();
       await user.save();
     }

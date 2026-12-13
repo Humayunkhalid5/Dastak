@@ -8,10 +8,14 @@ import AppContext from './appContextValue';
 // session is still re-verified with the server in the background.
 const sessionCache = { customer: undefined, company: undefined };
 
+const returningFromOAuth = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('oauth');
+
 export function AppProvider({ children, expectedRole }) {
   const cached = sessionCache[expectedRole];
   const [user, setUser] = useState(cached || null);
-  const [loading, setLoading] = useState(cached === undefined && Boolean(getActiveSessionToken(expectedRole)) );
+  // Google sign-in returns with only a session cookie (no stored token) and an
+  // ?oauth= marker, so wait for /auth/me there too instead of bouncing to /login.
+  const [loading, setLoading] = useState(() => cached === undefined && (Boolean(getActiveSessionToken(expectedRole)) || returningFromOAuth()));
   const [error, setError] = useState('');
 
   const remember = useCallback((role, value) => { sessionCache[role] = value; }, []);

@@ -49,9 +49,36 @@ function demoStaticPayload(env = process.env) {
   return `${body}6304${crc16(`${body}6304`)}`;
 }
 
+/** A real Pakistani IBAN: PK + 2 check digits + 4-letter bank code + 16 digits, passing the ISO 13616 mod-97 check. */
+function validIban(value) {
+  const iban = String(value || '').replace(/\s/g, '').toUpperCase();
+  if (!/^PK\d{2}[A-Z]{4}\d{16}$/.test(iban)) return null;
+  const digits = `${iban.slice(4)}${iban.slice(0, 4)}`.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+  let remainder = 0;
+  for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
+  return remainder === 1 ? iban : null;
+}
+
+/**
+ * A static Raast P2P "receive money" QR for an IBAN, in the same layout the
+ * Easypaisa / bank apps print: 00=02, 01=11 (static), 02=00, 04=IBAN, 10=CRC.
+ */
+function p2pFromIban(iban) {
+  const body = `${tlv('00', '02')}${tlv('01', '11')}${tlv('02', '00')}${tlv('04', iban)}1004`;
+  return `${body}${crc16(body)}`;
+}
+
+/**
+ * The QR customers scan, in order of preference: the decoded text of your own
+ * Raast QR (STATIC_RAAST_QR_PAYLOAD), else a Raast QR built from a real
+ * MERCHANT_IBAN, else a test QR that banking apps will not accept.
+ */
 function staticPayload(env = process.env) {
   const configured = String(env.STATIC_RAAST_QR_PAYLOAD || '').trim();
-  return configured ? { payload: configured, demo: false } : { payload: demoStaticPayload(env), demo: true };
+  if (configured) return { payload: configured, demo: false };
+  const iban = validIban(env.MERCHANT_IBAN);
+  if (iban) return { payload: p2pFromIban(iban), demo: false };
+  return { payload: demoStaticPayload(env), demo: true };
 }
 
 /** Raast person-to-person QR (what Easypaisa, JazzCash and bank apps show for "receive money"): tag 00 = "02". */
@@ -142,4 +169,4 @@ function parseTranscript(text) {
   };
 }
 
-module.exports = { crc16, parseTlv, demoStaticPayload, staticPayload, dynamicPayload, isP2P, p2pIban, pktStamp, qrImage, parseTranscript };
+module.exports = { crc16, parseTlv, demoStaticPayload, validIban, p2pFromIban, staticPayload, dynamicPayload, isP2P, p2pIban, pktStamp, qrImage, parseTranscript };

@@ -125,6 +125,13 @@ exports.adminApprove = async (req, res) => {
   if (await require('../models/PaymentLedger').exists({ tid: tidText.toUpperCase() })) return bad(res, 409, `TID ${tidText.toUpperCase()} is already recorded for another payment`);
   const target = await Booking.findById(req.params.bookingId).select('raast').lean();
   if (!target?.raast?.state) return bad(res, 404, 'Booking not found');
+  if (target.raast.state === 'SERVICE_DELIVERED') return bad(res, 409, 'This booking is already paid');
+  // The customer's TID is only their claim. With a bank alert, the TID must be the
+  // one in the alert; without one, the admin must confirm they found the money in
+  // the account themselves (nothing on our side has checked it).
+  const alertTid = target.raast.transcript ? String(target.raast.tid || '').toUpperCase() : '';
+  if (alertTid && tidText.toUpperCase() !== alertTid) return bad(res, 409, `The TID does not match the bank alert (${alertTid}). Check it, or reject the payment`);
+  if (!target.raast.transcript && req.body?.checkedInApp !== true) return bad(res, 400, 'No bank alert has arrived for this payment, so the TID is not verified. Find the payment in the bank or wallet app first, then tick the box to confirm');
   const amount = Number(amountText);
   const due = Number(target.raast.payableAmount ?? target.raast.baseAmount ?? 0);
   const base = Number(target.raast.baseAmount ?? due);

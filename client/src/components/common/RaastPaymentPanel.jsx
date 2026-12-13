@@ -163,7 +163,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
       <div className={`grid gap-5 p-5 ${compact ? '' : 'md:grid-cols-[220px_minmax(0,1fr)]'}`}>
         <div className="grid justify-items-center gap-2">
           {payment.qrImageBase64 && <img src={payment.qrImageBase64} alt="Raast payment QR code" className="h-[200px] w-[200px] rounded-xl border border-line bg-white p-2" />}
-          {payment.demoQr && <p className="max-w-[220px] text-center text-[11.5px] text-warning-fg">Test QR: the real Raast QR is not set up yet. Use the details instead.</p>}
+          {payment.demoQr && <p className="max-w-[220px] text-center text-[11.5px] text-warning-fg">Test QR: bank apps will not accept it yet. Send the amount to the Raast ID or IBAN shown here instead.{import.meta.env.DEV && <span className="mt-1 block text-subtle">Developer: put a real IBAN in MERCHANT_IBAN (or your QR text in STATIC_RAAST_QR_PAYLOAD) in server/.env, restart the API and make a new booking.</span>}</p>}
         </div>
         <div className="grid content-start gap-3">
           <div className="rounded-2xl border border-brand/40 bg-brand-soft/40 px-4 py-3">
@@ -173,7 +173,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
           </div>
           <dl className="divide-y divide-line rounded-2xl border border-line">
             <CopyRow label="Amount" value={Number(payment.payableAmount).toFixed(2)} mono />
-            <CopyRow label="Raast ID" value={details.raastId} mono />
+            {details.raastId && details.raastId !== 'Not set yet' && <CopyRow label="Raast ID" value={details.raastId} mono />}
             <CopyRow label="IBAN" value={details.iban} mono />
             <div className="flex items-center justify-between gap-3 px-4 py-2.5"><dt className="text-[12.5px] text-subtle">Account title</dt><dd className="text-[13.5px] font-semibold">{details.accountTitle}</dd></div>
           </dl>

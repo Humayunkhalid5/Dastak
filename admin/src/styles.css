@@ -6,6 +6,10 @@
 @import '../../client/src/styles/tokens.css';
 
 *, *::before, *::after { box-sizing: border-box; }
+/* Edge/IE draw their own eye and clear buttons inside password fields; the
+   console has its own show/hide toggle, so hide the browser's to avoid two. */
+input::-ms-reveal,
+input::-ms-clear { display: none; }
 html { background: rgb(var(--canvas)); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body {
   margin: 0;
