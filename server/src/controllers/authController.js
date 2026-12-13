@@ -59,20 +59,10 @@ function oauthConfig(provider, req) {
     idField: 'googleId',
     redirectUri: `${callbackBase}/api/auth/oauth/google/callback`,
   };
-  if (provider === 'linkedin') return {
-    clientId: process.env.LINKEDIN_CLIENT_ID,
-    clientSecret: process.env.LINKEDIN_CLIENT_SECRET,
-    authorizationUrl: 'https://www.linkedin.com/oauth/v2/authorization',
-    tokenUrl: 'https://www.linkedin.com/oauth/v2/accessToken',
-    userInfoUrl: 'https://api.linkedin.com/v2/userinfo',
-    scope: 'openid profile email',
-    idField: 'linkedinId',
-    redirectUri: `${callbackBase}/api/auth/oauth/linkedin/callback`,
-  };
   return null;
 }
 
-// Provider picture URLs can expire (LinkedIn's do after a few weeks), so keep
+// Provider picture URLs can expire, so keep
 // a copy as a data URL, the same way uploaded avatars are stored. Falls back to
 // the URL when the download fails or the image is unexpectedly large.
 async function pictureForProfile(url) {
@@ -98,7 +88,7 @@ function oauthFailure(res, message) {
   return res.redirect(`${clientOrigin()}/login?oauth_error=${encodeURIComponent(message)}`);
 }
 
-const OAUTH_PROVIDERS = ['google', 'linkedin'];
+const OAUTH_PROVIDERS = ['google'];
 
 /** Providers whose client ID and secret are both set. */
 function configuredProviders() {
@@ -272,7 +262,7 @@ exports.finishOAuth = async (req, res) => {
     const profileResponse = await fetch(config.userInfoUrl, { headers: { Authorization: `Bearer ${token.access_token}` } });
     const profile = await profileResponse.json();
     if (!profileResponse.ok || !profile.sub) throw new Error('OAuth profile request failed');
-    if (!hasVerifiedEmail(profile)) return oauthFailure(res, `Your ${provider === 'google' ? 'Google' : 'LinkedIn'} account has no verified email address`);
+    if (!hasVerifiedEmail(profile)) return oauthFailure(res, 'Your Google account has no verified email address');
     const email = String(profile.email).toLowerCase().trim();
     let user = await User.findOne({ [config.idField]: String(profile.sub) }).populate('company')
       || await User.findOne({ email }).populate('company');

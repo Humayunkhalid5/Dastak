@@ -13,15 +13,7 @@ function GoogleIcon() {
   );
 }
 
-function LinkedInIcon() {
-  return (
-    <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#0A66C2" d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V8.98h3.42v1.57h.05c.47-.9 1.64-1.85 3.37-1.85 3.61 0 4.27 2.37 4.27 5.46v6.29ZM5.32 7.41a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.1 20.45H3.54V8.98H7.1v11.47Z" />
-    </svg>
-  );
-}
-
-const PROVIDERS = [['google', 'Google', GoogleIcon], ['linkedin', 'LinkedIn', LinkedInIcon]];
+const PROVIDERS = [['google', 'Google', GoogleIcon]];
 
 // Fetched once per page load; the list only changes when the server restarts.
 let providersPromise = null;
@@ -34,7 +26,7 @@ const loadProviders = () => {
 };
 
 /**
- * Google and LinkedIn sign-in. A provider without server credentials stays
+ * Google sign-in. A provider without server credentials stays
  * visible but disabled, so the option never fails after a click.
  */
 export default function SocialSignIn({ label = 'or continue with' }) {
@@ -56,7 +48,7 @@ export default function SocialSignIn({ label = 'or continue with' }) {
   return (
     <>
       <div className="my-6 flex items-center gap-3 text-xs text-subtle"><span className="divider flex-1" />{label}<span className="divider flex-1" /></div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3">
         {PROVIDERS.map(([id, name, Icon]) => {
           const ready = enabled?.includes(id);
           return (
@@ -73,7 +65,7 @@ export default function SocialSignIn({ label = 'or continue with' }) {
           );
         })}
       </div>
-      {noneConfigured && <p className="mt-2 text-center text-[12px] text-subtle">Social sign-in becomes available once an administrator connects Google or LinkedIn.</p>}
+      {noneConfigured && <p className="mt-2 text-center text-[12px] text-subtle">Social sign-in becomes available once an administrator connects Google.</p>}
     </>
   );
 }

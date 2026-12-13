@@ -1582,10 +1582,6 @@
           "type": "String",
           "unique": true
         },
-        "linkedinId": {
-          "type": "String",
-          "unique": true
-        },
         "status": {
           "type": "String",
           "enum": [
@@ -1637,13 +1633,6 @@
         {
           "keys": {
             "googleId": 1
-          },
-          "unique": true,
-          "sparse": true
-        },
-        {
-          "keys": {
-            "linkedinId": 1
           },
           "unique": true,
           "sparse": true

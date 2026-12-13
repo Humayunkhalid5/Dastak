@@ -33,7 +33,7 @@ Root `npm run dev` (`scripts/dev.js`) starts the API, waits for `/api/health`, t
 | Fonts and icons | Self-hosted Inter Variable, JetBrains Mono, subset Material Symbols font (`npm run icons`); nothing loaded from Google Fonts |
 | Database | MongoDB: local Community Server in dev (`mongodb://127.0.0.1:27017/dastak`), Atlas in prod. Logos, avatars, licences stored as base64 in documents |
 | Email | Resend over `fetch` (`server/src/utils/mailer.js`); logs a preview when no key |
-| Auth | JWT (Bearer per role, or HttpOnly cookie), `sessionVersion` invalidation, Google + LinkedIn sign-in |
+| Auth | JWT (Bearer per role, or HttpOnly cookie), `sessionVersion` invalidation, Google sign-in |
 | Payments | Cash / invoice; card checkout scaffolded with Stripe |
 | Deploy today | Vercel (`vercel.json`, `client/vercel.json`, `server/vercel.json`) |
 

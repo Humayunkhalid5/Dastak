@@ -48,11 +48,6 @@ Without this key, invites still work: the Team page shows the link for you to sh
 3. Add the redirect URI `http://localhost:5000/api/auth/oauth/google/callback`. Add your live API URL later.
 4. In `server/.env`: `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`.
 
-### 5. LinkedIn
-1. Go to https://www.linkedin.com/developers, create an app, and add the product **Sign In with LinkedIn using OpenID Connect**.
-2. Add the redirect URI `http://localhost:5000/api/auth/oauth/linkedin/callback`.
-3. In `server/.env`: `LINKEDIN_CLIENT_ID=` and `LINKEDIN_CLIENT_SECRET=`.
-
 ## D. WhatsApp for businesses (Phase 5.9)
 
 ### 6. Meta WhatsApp Cloud API

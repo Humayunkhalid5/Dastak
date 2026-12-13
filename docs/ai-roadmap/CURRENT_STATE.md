@@ -22,7 +22,7 @@ Dastak is a multi-tenant MERN SaaS marketplace for local businesses in Pakistan 
 - **Admin:** React 19 + Vite (borrows the client's Vite binary).
 - **Database:** MongoDB (local Community Server in dev, Atlas in prod). Files (logos, avatars, licences) are stored as base64 strings inside documents.
 - **Email:** Resend over `fetch` (`server/src/utils/mailer.js`), preview-logged when no key.
-- **Auth:** JWT in `Authorization: Bearer` (per-role token in `localStorage`) or HttpOnly cookie; `sessionVersion` for invalidation; Google + LinkedIn OAuth.
+- **Auth:** JWT in `Authorization: Bearer` (per-role token in `localStorage`) or HttpOnly cookie; `sessionVersion` for invalidation; Google OAuth.
 - **Deploy:** Vercel (`vercel.json`, `client/vercel.json`, `server/vercel.json`).
 
 ## 4. Roles and permissions

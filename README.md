@@ -126,26 +126,23 @@ Related endpoints: `GET /api/business-categories` (types with business counts), 
 
 In development, startup gives every demo business a type, a matching catalogue and stock, and makes sure the ten largest cities have one business of every type. Businesses you register yourself are never changed by this.
 
-## Google and LinkedIn sign-in
+## Google sign-in
 
-Step-by-step setup for both free developer apps, what profile data is used, and the automated tests: [docs/SOCIAL_SIGN_IN.md](docs/SOCIAL_SIGN_IN.md).
+Step-by-step setup for the free Google developer app, what profile data is used, and the automated tests: [docs/SOCIAL_SIGN_IN.md](docs/SOCIAL_SIGN_IN.md).
 
-The Login and Register pages offer **Continue with Google** and **Continue with LinkedIn**. Each button turns on as soon as its credentials are present on the server; until then it stays visible but disabled.
+The Login and Register pages offer **Continue with Google**. The button turns on as soon as its credentials are present on the server; until then it stays visible but disabled.
 
 1. **Google:** in Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* (type *Web application*) and add the authorised redirect URI `http://localhost:5000/api/auth/oauth/google/callback`.
-2. **LinkedIn:** in the LinkedIn Developer Portal, create an app, add the *Sign In with LinkedIn using OpenID Connect* product, and add the redirect URL `http://localhost:5000/api/auth/oauth/linkedin/callback`.
-3. Put the values in `server/.env` (see [server/.env.example](server/.env.example)) and restart `npm run dev`:
+2. Put the values in `server/.env` (see [server/.env.example](server/.env.example)) and restart `npm run dev`:
 
 ```text
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-LINKEDIN_CLIENT_ID=...
-LINKEDIN_CLIENT_SECRET=...
 ```
 
-In production also set `OAUTH_CALLBACK_BASE_URL` (the public API URL used in the redirect URIs) and `CLIENT_ORIGIN` (where users land), and register the matching `https://…/api/auth/oauth/<provider>/callback` URLs with each provider.
+In production also set `OAUTH_CALLBACK_BASE_URL` (the public API URL used in the redirect URIs) and `CLIENT_ORIGIN` (where users land), and register the matching `https://…/api/auth/oauth/google/callback` URL with Google.
 
-How accounts are matched: a returning user is found by their Google/LinkedIn ID, otherwise by email, but only when the provider reports the email as verified. New social users become customer accounts. Company owners who sign in with the same verified email open their company workspace. Super Admin accounts cannot use social sign-in.
+How accounts are matched: a returning user is found by their Google ID, otherwise by email, but only when the provider reports the email as verified. New social users become customer accounts. Company owners who sign in with the same verified email open their company workspace. Super Admin accounts cannot use social sign-in.
 
 ## Production MongoDB
 
@@ -168,7 +165,7 @@ Production startup connects to the configured MongoDB database and preserves its
 - Recording a payment generates the invoice, marks it paid and notifies the customer instantly.
 - The public Contact form posts to `/api/support` (rate limited) and lands in the Admin Support queue.
 - Every screen updates live from Socket.IO events and after any change; no page needs a reload.
-- Cash and invoice confirmation are supported. Google and LinkedIn sign-in turn on when their credentials are configured (see above). Card charging and reset email remain visibly disabled until real providers are configured.
+- Cash and invoice confirmation are supported. Google sign-in turns on when its credentials are configured (see above). Card charging and reset email remain visibly disabled until real providers are configured.
 
 ## Main structure
 

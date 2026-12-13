@@ -45,9 +45,9 @@ function Profile() {
     return undefined;
   };
 
-  // New Google / LinkedIn accounts land here with ?complete=1: the provider
+  // New Google accounts land here with ?complete=1: the provider
   // shares name, email and picture, but bookings also need phone and address.
-  const provider = searchParams.get('oauth') === 'linkedin' ? 'LinkedIn' : 'Google';
+  const provider = 'Google';
   const needsDetails = searchParams.get('complete') === '1' && (!user?.phone || !user?.address);
 
   usePageChrome({ title: 'Profile & settings', subtitle: 'Manage your details, security and appearance.' });

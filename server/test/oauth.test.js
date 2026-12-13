@@ -19,20 +19,23 @@ function withEnv(values, run) {
 }
 
 test('only providers with both client ID and secret are offered', () => {
-  withEnv({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', LINKEDIN_CLIENT_ID: 'id', LINKEDIN_CLIENT_SECRET: undefined }, () => {
+  withEnv({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }, () => {
     assert.deepEqual(configuredProviders(), ['google']);
+  });
+  withEnv({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: undefined }, () => {
+    assert.deepEqual(configuredProviders(), []);
   });
 });
 
 test('callback URLs follow OAUTH_CALLBACK_BASE_URL when set', () => {
   withEnv({ OAUTH_CALLBACK_BASE_URL: 'https://app.example.com/' }, () => {
     assert.equal(oauthConfig('google', req).redirectUri, 'https://app.example.com/api/auth/oauth/google/callback');
-    assert.equal(oauthConfig('linkedin', req).redirectUri, 'https://app.example.com/api/auth/oauth/linkedin/callback');
   });
   withEnv({ OAUTH_CALLBACK_BASE_URL: undefined }, () => {
     assert.equal(oauthConfig('google', req).redirectUri, 'http://localhost:5000/api/auth/oauth/google/callback');
   });
   assert.equal(oauthConfig('github', req), null);
+  assert.equal(oauthConfig('linkedin', req), null);
 });
 
 test('accounts are only linked by a provider-verified email', () => {
@@ -46,7 +49,7 @@ test('accounts are only linked by a provider-verified email', () => {
 test('social sign-in opens the workspace that matches the account role', () => {
   withEnv({ CLIENT_ORIGIN: 'http://localhost:5173' }, () => {
     assert.equal(oauthLanding({ role: 'company' }, 'google'), 'http://localhost:5173/company/dashboard?oauth=google');
-    assert.equal(oauthLanding({ role: 'customer' }, 'linkedin'), 'http://localhost:5173/customer/companies?oauth=linkedin');
+    assert.equal(oauthLanding({ role: 'customer' }, 'google'), 'http://localhost:5173/customer/companies?oauth=google');
     assert.equal(oauthLanding({ role: 'customer' }, 'google', true), 'http://localhost:5173/customer/profile?oauth=google&complete=1');
   });
 });
@@ -67,10 +70,10 @@ test('starting OAuth redirects to the provider with state and a nonce cookie', a
 });
 
 test('an unconfigured provider answers 503 instead of redirecting', async () => {
-  await withEnv({ LINKEDIN_CLIENT_ID: undefined, LINKEDIN_CLIENT_SECRET: undefined }, async () => {
+  await withEnv({ GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined }, async () => {
     let status = 0;
     const res = { status: (code) => { status = code; return res; }, json: () => res, redirect: () => assert.fail('should not redirect') };
-    await controller.startOAuth({ ...req, params: { provider: 'linkedin' } }, res);
+    await controller.startOAuth({ ...req, params: { provider: 'google' } }, res);
     assert.equal(status, 503);
   });
 });

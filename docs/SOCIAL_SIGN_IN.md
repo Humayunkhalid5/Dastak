@@ -1,6 +1,6 @@
-# Google and LinkedIn sign-in
+# Google sign-in
 
-Both providers are free. The code is already in Dastak; each provider turns on
+Google sign-in is free. The code is already in Dastak; it turns on
 as soon as its two keys are in `server/.env`. Keys are private: `server/.env`
 is ignored by git, so every developer uses their own.
 
@@ -10,10 +10,10 @@ is ignored by git, so every developer uses their own.
 |---|---|
 | Name (or first + last name) | `name` |
 | Verified email | `email` (accounts are matched by provider ID, then verified email) |
-| Profile picture | `avatar`, saved as an image copy (LinkedIn picture links expire) |
-| Provider user ID | `googleId` / `linkedinId` |
+| Profile picture | `avatar`, saved as an image copy |
+| Provider user ID | `googleId` |
 
-Neither provider shares phone number or address with the basic, review-free
+Google does not share phone number or address with the basic, review-free
 scopes (`openid email profile`). New social users therefore land on
 **Profile & settings** with a prompt to add phone and address, which bookings
 need. Social sign-up creates customer accounts; a business owner whose
@@ -42,39 +42,21 @@ To let anyone sign in, use **Publish app** on the consent screen. With only
 these basic scopes Google does not require a review; it may still ask for a
 privacy-policy and home-page URL once the site is public.
 
-## 2. LinkedIn (free)
-
-1. Open the [LinkedIn Developer Portal](https://www.linkedin.com/developers/apps) and **Create app**. LinkedIn requires the app to be associated with a LinkedIn **company page**; create a free page for Dastak if you do not have one.
-2. **Products** tab: request **Sign In with LinkedIn using OpenID Connect** (approved instantly, free).
-3. **Auth** tab: under *Authorized redirect URLs for your app* add
-   `http://localhost:5000/api/auth/oauth/linkedin/callback`
-4. Copy the Client ID and Primary Client Secret into `server/.env`:
-
-```text
-LINKEDIN_CLIENT_ID=...
-LINKEDIN_CLIENT_SECRET=...
-```
-
-If LinkedIn refuses the `http://localhost` redirect URL, expose the API over
-HTTPS with a free tunnel (for example `cloudflared tunnel --url http://localhost:5000`),
-register `https://<tunnel-host>/api/auth/oauth/linkedin/callback`, and set
-`OAUTH_CALLBACK_BASE_URL=https://<tunnel-host>` in `server/.env`.
-
-## 3. Turn it on and check
+## 2. Turn it on and check
 
 1. Restart `npm run dev`.
-2. `GET http://localhost:5000/api/auth/oauth/providers` should list `google` and/or `linkedin`.
-3. The **Continue with Google / LinkedIn** buttons on `/login` and `/register` become active.
+2. `GET http://localhost:5000/api/auth/oauth/providers` should list `google`.
+3. The **Continue with Google** button on `/login` and `/register` becomes active.
 
 ## Production
 
 Set `OAUTH_CALLBACK_BASE_URL` to the public API URL and `CLIENT_ORIGIN` to the
 public site, and register `https://<api-host>/api/auth/oauth/google/callback`
-and `https://<api-host>/api/auth/oauth/linkedin/callback` with each provider.
+with Google.
 
 ## Tests
 
 `server/test/oauthFlow.test.js` runs the whole flow through the real routes
-with the providers simulated (no keys or internet needed): new Google user,
-returning user, LinkedIn linking a company owner, unverified email refused,
+with Google simulated (no keys or internet needed): new Google user,
+returning user, linking a company owner by verified email, unverified email refused,
 failed token exchange and missing state cookie. Run with `npm test`.

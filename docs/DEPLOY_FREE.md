@@ -129,7 +129,7 @@ How to restore is written at the top of the script. Copy a backup off the VM fro
 
 1. **Bank alerts.** In the SMS forwarder app on the phone that receives your Easypaisa or bank SMS, set the webhook to `https://api.dastak.example.pk/api/webhooks/payment-transcript` with the header `X-Webhook-Secret: <the new PAYMENT_WEBHOOK_SECRET>`. The body is the same as in REQUIREMENTS_TO_PROVIDE.md, item 6b.
 2. **Resend.** Verify your domain in Resend so email can reach anyone, then set `EMAIL_FROM`.
-3. **Google and LinkedIn sign-in** (optional). Add `https://api.dastak.example.pk/api/auth/oauth/google/callback` and `https://api.dastak.example.pk/api/auth/oauth/linkedin/callback` as redirect URIs.
+3. **Google sign-in** (optional). Add `https://api.dastak.example.pk/api/auth/oauth/google/callback` as a redirect URI.
 4. **WhatsApp** (optional). Set the Meta webhook to `https://api.dastak.example.pk/api/webhooks/whatsapp`.
 
 After any change to `server/.env.production`, restart with `API_DOMAIN=api.dastak.example.pk docker compose --profile app up -d`.

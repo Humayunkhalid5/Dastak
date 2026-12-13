@@ -19,7 +19,6 @@ const userSchema = new mongoose.Schema({
   avatar: { type: String, default: '' },
   plan: { type: String, default: 'Free Member', trim: true },
   googleId: { type: String, sparse: true, unique: true },
-  linkedinId: { type: String, sparse: true, unique: true },
   status: { type: String, enum: ['active', 'suspended'], default: 'active', index: true },
   sessionVersion: { type: Number, default: 1 },
   lastLoginAt: { type: Date, default: null },

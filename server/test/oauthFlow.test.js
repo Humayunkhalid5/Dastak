@@ -1,4 +1,4 @@
-// End-to-end Google and LinkedIn sign-in through the real Express routes, with
+// End-to-end Google sign-in through the real Express routes, with
 // the providers simulated: the provider token, userinfo and picture requests
 // are answered locally, so no keys or internet access are needed. Runs
 // against a throwaway database; skipped when no local MongoDB is reachable.
@@ -20,11 +20,11 @@ const providerProfiles = {};
 function fakeProviderFetch(url, options) {
   const target = String(url);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-  if (target === 'https://oauth2.googleapis.com/token' || target === 'https://www.linkedin.com/oauth/v2/accessToken') {
+  if (target === 'https://oauth2.googleapis.com/token') {
     const code = new URLSearchParams(String(options.body)).get('code');
     return Promise.resolve(code === 'bad' ? json({ error: 'invalid_grant' }, 400) : json({ access_token: `token-${code}` }));
   }
-  if (target === 'https://openidconnect.googleapis.com/v1/userinfo' || target === 'https://api.linkedin.com/v2/userinfo') {
+  if (target === 'https://openidconnect.googleapis.com/v1/userinfo') {
     const accessToken = String(options.headers.Authorization).replace('Bearer token-', '');
     return Promise.resolve(json(providerProfiles[accessToken]));
   }
@@ -36,7 +36,6 @@ function fakeProviderFetch(url, options) {
 
 const env = {
   GOOGLE_CLIENT_ID: 'google-id', GOOGLE_CLIENT_SECRET: 'google-secret',
-  LINKEDIN_CLIENT_ID: 'linkedin-id', LINKEDIN_CLIENT_SECRET: 'linkedin-secret',
   CLIENT_ORIGIN: 'http://localhost:5173', OAUTH_CALLBACK_BASE_URL: '',
 };
 const savedEnv = {};
@@ -103,24 +102,24 @@ test('signing in again with Google reuses the account and goes to the marketplac
   assert.equal(await User.countDocuments({ email: 'ayesha.karim@example.com' }), 1);
 });
 
-test('LinkedIn sign-in links a company owner by verified email and opens the workspace', async (t) => {
+test('Google sign-in links a company owner by verified email and opens the workspace', async (t) => {
   if (!available) return t.skip('MongoDB not reachable');
   const owner = await User.create({ name: 'Bilal Owner', email: 'bilal@shop.pk', password: 'x'.repeat(60), role: 'company' });
   const company = await Company.create({ name: 'Bilal Electronics', slug: 'bilal-electronics', owner: owner._id, email: 'bilal@shop.pk', city: 'Lahore', approvalStatus: 'approved' });
   await User.updateOne({ _id: owner._id }, { company: company._id });
-  providerProfiles.l1 = { sub: 'li-777', email: 'bilal@shop.pk', email_verified: true, name: 'Bilal Ahmed', picture: 'https://pictures.example/bilal.png' };
-  const result = await signIn('linkedin', 'l1');
-  assert.equal(result.location, 'http://localhost:5173/company/dashboard?oauth=linkedin');
+  providerProfiles.l1 = { sub: 'google-777', email: 'bilal@shop.pk', email_verified: true, name: 'Bilal Ahmed', picture: 'https://pictures.example/bilal.png' };
+  const result = await signIn('google', 'l1');
+  assert.equal(result.location, 'http://localhost:5173/company/dashboard?oauth=google');
   const linked = await User.findById(owner._id).lean();
-  assert.equal(linked.linkedinId, 'li-777');
+  assert.equal(linked.googleId, 'google-777');
   assert.equal(linked.role, 'company');
   assert.match(linked.avatar, /^data:image\/png;base64,/);
 });
 
 test('an unverified provider email is refused and no account is created', async (t) => {
   if (!available) return t.skip('MongoDB not reachable');
-  providerProfiles.l2 = { sub: 'li-888', email: 'someone@else.pk', email_verified: false, name: 'Someone' };
-  const result = await signIn('linkedin', 'l2');
+  providerProfiles.l2 = { sub: 'google-888', email: 'someone@else.pk', email_verified: false, name: 'Someone' };
+  const result = await signIn('google', 'l2');
   assert.match(result.location, /\/login\?oauth_error=/);
   assert.equal(await User.countDocuments({ email: 'someone@else.pk' }), 0);
 });
