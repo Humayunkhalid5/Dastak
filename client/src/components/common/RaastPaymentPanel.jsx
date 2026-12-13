@@ -79,6 +79,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
     event.preventDefault();
     setError('');
     if (!tid.trim() && !screenshot) { setError('Add the transaction ID (TID) or a screenshot of the payment.'); return; }
+    if (tid.trim() && !/^[A-Za-z0-9-]{5,40}$/.test(tid.trim())) { setError('Transaction ID should be 5 to 40 letters or numbers'); return; }
     setBusy('proof');
     try {
       await api.post(`/bookings/${bookingId}/submit-proof`, { tid: tid.trim() || undefined, screenshot: screenshot?.data || undefined });

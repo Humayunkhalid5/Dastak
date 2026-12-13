@@ -9,6 +9,9 @@ const AiConversationState = require('../models/AiConversationState');
 const { llmUsable } = require('../ai/chatAgent/orchestrator');
 const assist = require('../ai/copilot');
 const { buildDigest } = require('../ai/copilot/digest');
+const { answerQuestion } = require('../ai/offline');
+const { detectLanguage } = require('../ai/guardrails');
+const logger = require('../utils/logger');
 
 const AI_OFF = { message: 'AI writing help is off. Add GROQ_API_KEY and set AI_ENABLED=true in server/.env to turn it on.', code: 'ai_unavailable' };
 
@@ -22,12 +25,21 @@ function requireLlm(res, company) {
 // When no AI provider is set up (no GROQ_API_KEY / AI_ENABLED=false), the
 // writing buttons still fill the field with a plain starting draft built from
 // what the owner typed, so they never fail. The owner edits it before saving.
-function offlineServiceDescription({ name, category, price, notes, unit }) {
+async function offlineServiceDescription({ company, name, category, price, notes, unit, kind }) {
+  const { getWorkspace } = require('../config/companyWorkspace');
+  const workspace = getWorkspace(company || {});
+  const fulfillment = workspace.fulfillment || [];
+  const isProduct = kind === 'product' || (fulfillment.includes('delivery') && !fulfillment.includes('onsite'));
   const what = category ? `${name} (${category.toLowerCase()})` : name;
-  const parts = [`${what} by our trained team, done neatly and on time.`];
+  const where = company?.city ? ` in ${company.city}` : '';
+  const parts = [isProduct
+    ? `${what} from ${company?.name || 'our store'}${where}, checked before it is packed.`
+    : `${what} by the ${company?.name || 'our'} team${where}, done neatly and on time.`];
   if (notes) parts.push(String(notes).trim().replace(/\s+/g, ' ').replace(/([^.!?])$/, '$1.'));
-  else parts.push('We bring the tools needed, explain the work before we start and clean up when we finish.');
-  if (Number(price) > 0) parts.push(`Price: PKR ${Number(price).toLocaleString('en-PK')}${unit ? ` ${unit}` : ''}. Any extra parts are agreed with you first.`);
+  else if (!isProduct) parts.push('We bring the tools needed, explain the work before we start and clean up when we finish.');
+  if (fulfillment.includes('delivery')) parts.push(`Delivered${company?.areas?.length ? ` to ${company.areas.slice(0, 4).join(', ')}` : ''}${Number(company?.deliveryFee) > 0 ? ` (delivery fee PKR ${Number(company.deliveryFee).toLocaleString('en-PK')})` : ''}.`);
+  else if (fulfillment.includes('onsite') && company?.areas?.length) parts.push(`Available at your place in ${company.areas.slice(0, 4).join(', ')}.`);
+  if (Number(price) > 0) parts.push(`Price: PKR ${Number(price).toLocaleString('en-PK')}${unit ? ` ${unit}` : ''}.${isProduct ? '' : ' Any extra parts are agreed with you first.'}`);
   return parts.join(' ').slice(0, 800);
 }
 
@@ -55,17 +67,36 @@ async function companyBooking(req) {
 exports.suggestReply = async (req, res) => {
   const booking = await companyBooking(req);
   if (!booking) return res.status(404).json({ message: 'Conversation not found' });
-  if (!requireLlm(res, req.company)) return undefined;
+  if (req.company?.plan?.aiSuspended) return requireLlm(res, req.company) && undefined;
   const [company, messages] = await Promise.all([
     Company.findById(req.company._id),
     ChatMessage.find({ booking: booking._id }).sort({ createdAt: -1 }).limit(30).lean(),
   ]);
   if (!messages.some((message) => message.senderRole === 'customer')) return res.status(400).json({ message: 'The customer has not written anything yet' });
-  return respond(res, async () => {
-    const suggestion = await assist.suggestReply({ company, booking, messages: messages.reverse(), userId: req.user._id });
-    return res.json({ suggestion });
-  });
+  messages.reverse();
+  // No model (or it failed): draft from the company's own catalogue, hours,
+  // profile and knowledge base for the customer's latest question.
+  const offline = async () => res.json({ suggestion: await offlineSuggestion({ company, booking, messages }), offline: true });
+  if (!llmUsable(company)) return offline();
+  try {
+    const suggestion = await assist.suggestReply({ company, booking, messages, userId: req.user._id });
+    if (suggestion) return res.json({ suggestion });
+  } catch (error) {
+    if (error.status === 429) return res.status(429).json({ message: error.message });
+    logger.warn({ err: error.message }, 'suggest reply: model failed, using offline draft');
+  }
+  return offline();
 };
+
+async function offlineSuggestion({ company, booking, messages }) {
+  const lastCustomer = [...messages].reverse().find((message) => message.senderRole === 'customer' && message.text);
+  const answer = lastCustomer ? await answerQuestion({ company, customerId: booking.customer, question: lastCustomer.text }).catch(() => null) : null;
+  if (answer?.text) return answer.text;
+  const roman = detectLanguage(lastCustomer?.text || '') === 'roman-ur';
+  return roman
+    ? 'Message ka shukriya! Hum abhi check kar ke aap ko details batate hain.'
+    : 'Thanks for your message! Let us check this and get back to you with the details shortly.';
+}
 
 /** Rolling summary, cached in AiConversationState until new messages arrive. */
 exports.chatSummary = async (req, res) => {
@@ -77,11 +108,20 @@ exports.chatSummary = async (req, res) => {
   const fresh = cached && cached.messageCount === messageCount;
   if (fresh || (cached && req.query.refresh !== '1')) return res.json({ ...cached, stale: !fresh, llm: llmUsable(req.company) });
   if (messageCount < 4) return res.json({ summary: null, messageCount, note: 'Short conversations do not need a summary' });
-  if (!requireLlm(res, req.company)) return undefined;
+  if (req.company?.plan?.aiSuspended) return requireLlm(res, req.company) && undefined;
   const [company, messages] = await Promise.all([
     Company.findById(req.company._id),
     ChatMessage.find({ booking: booking._id }).sort({ createdAt: -1 }).limit(60).lean(),
   ]);
+  if (!llmUsable(company)) {
+    // No model: a plain extractive summary (not cached, so a real one replaces it later).
+    const ordered = [...messages].reverse().filter((message) => message.text);
+    const asked = ordered.filter((message) => message.senderRole === 'customer').slice(-3).map((message) => `- Customer: ${message.text.replace(/\s+/g, ' ').slice(0, 140)}`);
+    const lastTeam = [...ordered].reverse().find((message) => ['company', 'ai'].includes(message.senderRole));
+    const last = ordered[ordered.length - 1];
+    const lines = [...asked, lastTeam ? `- Last reply (${lastTeam.senderRole === 'ai' ? 'assistant' : 'team'}): ${lastTeam.text.replace(/\s+/g, ' ').slice(0, 140)}` : '- No reply from the team yet', last?.senderRole === 'customer' ? '- Open: the customer is waiting for a reply' : '- Open: nothing pending from the customer'];
+    return res.json({ summary: lines.join('\n'), updatedAt: new Date(), messageCount, stale: false, llm: false });
+  }
   return respond(res, async () => {
     const text = await assist.summarizeChat({ company, booking, messages: messages.reverse(), userId: req.user._id });
     const summary = { text, updatedAt: new Date(), messageCount };
@@ -113,11 +153,10 @@ exports.writeServiceDescription = async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 120);
   if (name.length < 2) return res.status(400).json({ message: 'Enter the item name first' });
   if (req.company?.plan?.aiSuspended) return requireLlm(res, req.company) && undefined;
-  if (!llmUsable(req.company)) {
-    return res.json({ description: offlineServiceDescription({ name, category: String(req.body?.category || '').slice(0, 80), price: req.body?.price, unit: String(req.body?.unit || '').slice(0, 40), notes: String(req.body?.notes || '').slice(0, 600) }), offline: true });
-  }
   const company = await Company.findById(req.company._id);
-  return respond(res, async () => {
+  const offline = async () => res.json({ description: await offlineServiceDescription({ company, name, kind: req.body?.kind, category: String(req.body?.category || '').slice(0, 80), price: req.body?.price, unit: String(req.body?.unit || '').slice(0, 40), notes: String(req.body?.notes || '').slice(0, 600) }), offline: true });
+  if (!llmUsable(company)) return offline();
+  try {
     const description = await assist.writeServiceDescription({
       company, name,
       category: String(req.body?.category || '').slice(0, 80),
@@ -125,8 +164,12 @@ exports.writeServiceDescription = async (req, res) => {
       notes: String(req.body?.notes || req.body?.description || '').slice(0, 1000),
       userId: req.user._id,
     });
-    return res.json({ description: description.slice(0, 1000) });
-  });
+    if (description) return res.json({ description: description.slice(0, 1000) });
+  } catch (error) {
+    if (error.status === 429) return res.status(429).json({ message: error.message });
+    logger.warn({ err: error.message }, 'service description: model failed, using offline draft');
+  }
+  return offline();
 };
 
 exports.digestPreview = async (req, res) => {

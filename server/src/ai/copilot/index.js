@@ -122,12 +122,34 @@ function draftReviewReply({ company, review, customerName, userId, provider }) {
   });
 }
 
-/** Catalogue description for a service/product. */
-function writeServiceDescription({ company, name, category, pricePKR, notes, userId, provider }) {
+/**
+ * What the business is and how it already describes its items: the profile,
+ * a few catalogue descriptions and knowledge-base passages matching the item,
+ * so a new description fits this company instead of reading generic.
+ */
+async function companyContext(company, query) {
+  const Service = require('../../models/Service');
+  const { profileText } = require('../rag/indexer');
+  const services = await Service.find({ company: company._id, status: 'Active' }).select('name category price unit description').sort({ updatedAt: -1 }).limit(12).lean();
+  let passages = [];
+  try {
+    const { retrieve } = require('../rag/retriever');
+    passages = (await retrieve({ companyId: company._id, query, limit: 3 })).filter((hit) => hit.sourceType !== 'platform' && hit.sourceType !== 'service');
+  } catch { /* knowledge base not ready: profile and catalogue are enough */ }
+  return [
+    `About the business:\n${profileText(company)}`,
+    services.length ? `Current catalogue (match this style):\n${services.map((row) => `- ${row.name} (${row.category}, PKR ${row.price}${row.unit ? ` ${row.unit}` : ''})${row.description ? `: ${String(row.description).slice(0, 160)}` : ''}`).join('\n')}` : '',
+    passages.length ? `From the business's own FAQs and policies:\n${passages.map((hit) => `- ${hit.text.slice(0, 300)}`).join('\n')}` : '',
+  ].filter(Boolean).join('\n\n');
+}
+
+/** Catalogue description for a service/product, written for this company. */
+async function writeServiceDescription({ company, name, category, pricePKR, notes, userId, provider }) {
+  const context = await companyContext(company, `${name} ${category || ''}`);
   return oneShot({
     feature: 'service_description', company, userId, provider, maxTokens: 250,
-    system: `You write short catalogue descriptions for "${company.name}", a business on Dastak in Pakistan. 2-3 sentences, plain English, concrete about what is included. Do not invent prices, guarantees, durations or brand names that are not in the input. No headings or emojis.`,
-    user: `Item: ${name}\nCategory: ${category || 'n/a'}\nPrice: ${pricePKR ? `PKR ${pricePKR}` : 'n/a'}\nOwner notes: ${notes || 'none'}`,
+    system: `You write short catalogue descriptions for "${company.name}", a business on Dastak in Pakistan. 2-3 sentences, plain English, concrete about what is included. Make it specific to this business: its city, areas, how it serves customers (delivery, on-site, pickup) and the tone of its existing catalogue. Use the business facts below only; do not invent prices, guarantees, durations or brand names. No headings or emojis.\n\n${context}`,
+    user: `New item to describe:\nItem: ${name}\nCategory: ${category || 'n/a'}\nPrice: ${pricePKR ? `PKR ${pricePKR}` : 'n/a'}\nOwner notes: ${notes || 'none'}`,
   });
 }
 

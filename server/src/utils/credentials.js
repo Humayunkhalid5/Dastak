@@ -123,6 +123,70 @@ function phoneProblem(value, { required = false } = {}) {
   return null;
 }
 
+/** Turns what people type or paste ("+92 300-1234567", "0300 1234567") into the 11-digit form, digits only. */
+function normalizePhoneInput(value) {
+  let digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.startsWith('92') && digits.length >= 12) digits = `0${digits.slice(2)}`;
+  return digits.slice(0, 11);
+}
+
+/**
+ * A phone field on a form that may hold a number saved before the 11-digit
+ * rule: the old number may be sent back unchanged, anything new must pass.
+ */
+function changedPhoneProblem(value, original, { required = false } = {}) {
+  if (value !== undefined && value === original && value !== '') return null;
+  return phoneProblem(value, { required });
+}
+
+/** An email field; empty is allowed unless it is required. */
+function emailProblem(value, { required = false, label = 'Email' } = {}) {
+  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return required ? `${label} is required` : null;
+  if (typeof value !== 'string' || !normalizeEmail(value)) return `Enter a valid ${label.toLowerCase()} address, like name@example.com`;
+  return null;
+}
+
+/** Free text with a length limit; empty is allowed unless it is required. */
+function textProblem(value, { label = 'This field', required = false, min = 0, max = 200 } = {}) {
+  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return required ? `${label} is required` : null;
+  if (typeof value !== 'string') return `${label} has an invalid format`;
+  const length = value.trim().length;
+  if (length < min) return `${label} must be at least ${min} characters`;
+  if (length > max) return `${label} must be at most ${max.toLocaleString('en-US')} characters`;
+  return null;
+}
+
+/** A product, service, category or unit name: any script, digits and common punctuation; at least two letters; no markup, @ or links. */
+function itemNameProblem(value, { label = 'Name', required = true, min = 2, max = 120 } = {}) {
+  const basic = textProblem(value, { label, required, min, max });
+  if (basic || typeof value !== 'string' || !value.trim()) return basic;
+  const text = value.trim();
+  if (/[<>{}@\\`$|^~]|https?:|www\./i.test(text)) return `${label} cannot contain links, @ or symbols like < > { }`;
+  if ((text.match(/\p{L}/gu) || []).length < 2) return `${label} must contain at least two letters`;
+  return null;
+}
+
+/** Longer free text such as a description: a length limit and no HTML tags. */
+function plainTextProblem(value, options = {}) {
+  const basic = textProblem(value, options);
+  if (basic || typeof value !== 'string') return basic;
+  return /<\/?[a-z!][^>]*>/i.test(value) ? `${options.label || 'This field'} cannot contain HTML tags` : null;
+}
+
+/** A number typed into a form (string or number), inside [min, max]. */
+function numberProblem(value, { label = 'This number', required = true, min = 0, max = 1e9, integer = false } = {}) {
+  if (value === undefined || value === null || value === '') return required ? `${label} is required` : null;
+  const number = typeof value === 'number' ? value : (typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN);
+  if (!Number.isFinite(number)) return `${label} must be a number`;
+  if (integer && !Number.isInteger(number)) return `${label} must be a whole number`;
+  if (number < min) return `${label} must be at least ${min.toLocaleString('en-US')}`;
+  if (number > max) return `${label} must be at most ${max.toLocaleString('en-US')}`;
+  return null;
+}
+
+/** The first problem in a list of checks, or null. */
+const firstProblem = (...problems) => problems.find(Boolean) || null;
+
 // New sign-ups (customers, businesses, team members) and their own password
 // changes, as the business asked: at least 8 characters with an uppercase
 // letter, a lowercase letter and a special character. The fuller rules above
@@ -141,4 +205,4 @@ function signupPasswordProblem(password) {
   return null;
 }
 
-module.exports = { passwordProblem, signupPasswordProblem, SIGNUP_PASSWORD_MIN, SIGNUP_PASSWORD_HINT, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName, PASSWORD_MIN, PASSWORD_MAX, PASSPHRASE_MIN };
+module.exports = { passwordProblem, normalizePhoneInput, changedPhoneProblem, emailProblem, textProblem, itemNameProblem, plainTextProblem, numberProblem, firstProblem, signupPasswordProblem, SIGNUP_PASSWORD_MIN, SIGNUP_PASSWORD_HINT, normalizeEmail, personNameProblem, businessNameProblem, phoneProblem, cleanName, PASSWORD_MIN, PASSWORD_MAX, PASSPHRASE_MIN };

@@ -507,7 +507,7 @@ export default function CompanyAssistant() {
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       {!(platform.enabled && platform.providerReady) && (
-        <Alert tone="info" icon="info">AI answers are not switched on for this Dastak server yet. You can set everything up now; until then customers get your away message, and the test console shows what the assistant would read.</Alert>
+        <Alert tone="info" icon="info">Full AI answers are not switched on for this Dastak server yet (no AI key). Until then, with the assistant on, customers get your away message plus answers taken straight from your catalogue, hours, delivery details and knowledge base for simple questions (prices, timings, areas, their booking status).</Alert>
       )}
       <Tabs value={tab} onChange={setTab} className="w-fit" tabs={[['settings', 'Settings'], ['knowledge', 'Knowledge'], ['gaps', 'Unanswered', openGaps], ['test', 'Test'], ['usage', 'Usage']]} />
       {tab === 'settings' && <SettingsTab key={data.settings?.updatedAt || 'settings'} data={data} />}

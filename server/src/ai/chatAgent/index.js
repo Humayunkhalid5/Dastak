@@ -130,7 +130,9 @@ async function onCustomerMessage({ booking, message }) {
   if (HUMAN_REQUEST.test(message.text || '')) {
     return requestHandoff({ booking, company, reason: 'customer_request', summary: String(message.text).slice(0, 300), by: 'customer', state });
   }
-  if (!settings.enabled || settings.mode === 'off' || !aiMaySpeak(state)) return state;
+  // Assistant off: the reply job still runs so the customer gets the away
+  // notice when nobody is available (as the settings page promises).
+  if (settings.mode === 'off' || !aiMaySpeak(state)) return state;
   // The assistant cannot see photos or hear voice notes: those wait for the team.
   if (message.attachment?.kind && !String(message.text || '').trim()) return state;
   await scheduleReply(booking, company, message._id);
@@ -234,7 +236,7 @@ async function processReplyJob(job, { now = new Date(), runAgent } = {}) {
   const company = await Company.findById(booking.company).select('name owner approvalStatus aiSettings plan businessCategory city description deliveryFee fulfillmentOptions areas rating phone');
   if (!company || company.approvalStatus !== 'approved') return { skipped: 'company_not_approved' };
   const settings = company.aiSettings || {};
-  if (!settings.enabled || settings.mode === 'off') return { skipped: 'assistant_off' };
+  if (settings.mode === 'off') return { skipped: 'assistant_off' };
 
   const recent = await ChatMessage.find({ booking: booking._id }).sort({ createdAt: -1 }).limit(20).lean();
   const messages = recent.reverse();
@@ -251,6 +253,16 @@ async function processReplyJob(job, { now = new Date(), runAgent } = {}) {
   let state = await loadState(booking);
   if (!aiMaySpeak(state, now)) return { skipped: `mode_${effectiveMode(state, now)}` };
   const availability = resolveAvailability(company, now, { onlineCount: await presence.onlineCount(company._id) });
+  if (!settings.enabled) {
+    // Assistant turned off: only the away notice, once per away period, when nobody can answer.
+    if (availability.available) return { skipped: 'team_available' };
+    if (awayAlreadySent(state, settings, now)) return { skipped: 'away_already_sent', reason: 'assistant_off' };
+    await postMessage({ booking, company, senderRole: 'system', text: awayText(company, availability, now), aiMeta: { kind: 'away' } });
+    state.awaySentAt = now;
+    await state.save();
+    await broadcastState(state, booking, company);
+    return { sent: 'away', reason: 'assistant_off' };
+  }
   if (!shouldReply(settings, availability)) return { skipped: 'team_available' };
 
   const agent = runAgent || require('./orchestrator').maybeRunAgent;
@@ -263,13 +275,30 @@ async function processReplyJob(job, { now = new Date(), runAgent } = {}) {
     return { skipped: 'rate_limited_retry', delaySeconds };
   }
 
-  // No AI answer (AI off, no key, quota reached, provider limit): away message.
-  if (awayAlreadySent(state, settings, now)) return { skipped: 'away_already_sent', reason: agentResult?.reason };
-  await postMessage({ booking, company, senderRole: 'system', text: awayText(company, availability, now), aiMeta: { kind: 'away' } });
-  state.awaySentAt = now;
-  await state.save();
+  // No AI answer (AI off, no key, quota reached, provider limit): the away
+  // notice once per away period, plus an answer from the company's own data
+  // (catalogue, hours, profile, the customer's bookings, knowledge base) when
+  // the customer's question matches it.
+  const awaySent = awayAlreadySent(state, settings, now);
+  let offline = null;
+  try {
+    offline = await require('../offline').answerQuestion({ company, customerId: booking.customer, question: lastCustomer.text, now });
+  } catch (error) {
+    logger.warn({ err: error.message, bookingId: String(booking._id) }, 'offline answer failed');
+  }
+  // A repeated "hello?" while away is a nudge, not a question: the notice already answered it.
+  if (awaySent && ['greeting', 'thanks'].includes(offline?.intent)) offline = null;
+  if (awaySent && !offline?.text) return { skipped: 'away_already_sent', reason: agentResult?.reason };
+  if (!awaySent) {
+    await postMessage({ booking, company, senderRole: 'system', text: awayText(company, availability, now), aiMeta: { kind: 'away' } });
+    state.awaySentAt = now;
+    await state.save();
+  }
+  if (offline?.text) {
+    await postMessage({ booking, company, senderRole: 'ai', text: offline.text, aiMeta: { kind: 'offline_reply', confidence: 'medium', sources: (offline.sources || []).slice(0, 8) } });
+  }
   await broadcastState(state, booking, company);
-  return { sent: 'away', reason: agentResult?.reason || null };
+  return { sent: awaySent ? 'offline' : 'away', answered: offline?.intent || null, reason: agentResult?.reason || null };
 }
 
 module.exports = {

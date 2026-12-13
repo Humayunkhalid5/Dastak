@@ -30,7 +30,10 @@ export function FeedbackProvider({ children }) {
   const dismiss = useCallback((id) => setToasts((list) => list.filter((toast) => toast.id !== id)), []);
   const push = useCallback((tone, message, options = {}) => {
     const id = ++toastSeq;
-    setToasts((list) => [...list.slice(-3), { id, tone, message, title: options.title }]);
+    // The same message already on screen is not stacked again (repeated clicks).
+    setToasts((list) => (list.some((toast) => toast.tone === tone && toast.message === message && toast.title === options.title)
+      ? list
+      : [...list.slice(-3), { id, tone, message, title: options.title }]));
     window.setTimeout(() => dismiss(id), options.duration || (tone === 'error' ? 6000 : 3600));
     return id;
   }, [dismiss]);

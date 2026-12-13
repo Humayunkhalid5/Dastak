@@ -75,6 +75,8 @@ exports.setPlatform = async (req, res) => {
   return res.json({ platform: { ...aiStatus(), ...state } });
 };
 
+const { changedPhoneProblem } = require('../utils/credentials');
+
 const companySchema = z.object({
   tier: z.enum(['free', 'pro', 'business']).optional(),
   aiReplyLimit: z.number().int().min(0).max(1_000_000).nullable().optional(),
@@ -91,6 +93,9 @@ exports.setCompany = async (req, res) => {
   const { reason, ...changes } = parsed.data;
   const company = await Company.findById(req.params.id);
   if (!company) return res.status(404).json({ message: 'Company not found' });
+  // Same 11-digit rule as every other phone on Dastak; empty clears it, and a number saved before the rule may be sent back unchanged.
+  const phoneIssue = changes.whatsappDisplayPhone !== undefined ? changedPhoneProblem(changes.whatsappDisplayPhone, company.whatsapp?.displayPhone) : null;
+  if (phoneIssue) return res.status(400).json({ message: `WhatsApp display phone: ${phoneIssue}` });
   const before = { tier: company.plan?.tier || 'free', aiReplyLimit: company.plan?.aiReplyLimit ?? null, aiSuspended: Boolean(company.plan?.aiSuspended) };
   if (changes.tier) company.set('plan.tier', changes.tier);
   if (changes.aiReplyLimit !== undefined) company.set('plan.aiReplyLimit', changes.aiReplyLimit);

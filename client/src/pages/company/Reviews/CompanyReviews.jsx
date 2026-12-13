@@ -25,6 +25,7 @@ export default function CompanyReviews() {
   const reply = async (review) => {
     const text = String(drafts[review._id] || '').trim();
     if (!text) return;
+    if (text.length > 1500) { toast.error('Keep your reply under 1,500 characters'); return; }
     setBusy(review._id);
     setTouched((current) => new Set(current).add(review._id));
     try { await api.put(`/reviews/${review._id}/reply`, { reply: text }); setDrafts((current) => ({ ...current, [review._id]: '' })); toast.success('Reply published on your profile'); }

@@ -163,8 +163,20 @@ exports.createBooking = async (req, res) => {
   const tax = Math.round((serviceTotal + materialsTotal) * (Number(process.env.BOOKING_TAX_RATE) || 0));
   const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
   const customerName = req.user.role === 'customer' ? req.user.name : text(req.body.customerName, 80);
-  const customerEmail = req.user.role === 'customer' ? req.user.email : text(req.body.customerEmail, 254);
+  let customerEmail = req.user.role === 'customer' ? req.user.email : text(req.body.customerEmail, 254);
   if (!customerName) return res.status(400).json({ message: 'Customer name is required' });
+  // A business booking for a walk-in or phone customer types these in, so they get the same checks as every other form.
+  const customerPhone = req.user.role === 'customer' ? (req.user.phone || '') : text(req.body.customerPhone, 30);
+  if (req.user.role !== 'customer') {
+    const { phoneProblem, emailProblem, textProblem, firstProblem, normalizeEmail } = require('../utils/credentials');
+    const problem = firstProblem(
+      textProblem(customerName, { label: 'Customer name', required: true, min: 2, max: 80 }),
+      emailProblem(customerEmail, { label: 'Customer email' }),
+      phoneProblem(customerPhone),
+    );
+    if (problem) return res.status(400).json({ message: problem });
+    if (customerEmail) customerEmail = normalizeEmail(customerEmail);
+  }
   try { await lines.reserve(); } catch (error) { return res.status(error.status || 409).json({ message: error.message }); }
 
   const first = items[0];
@@ -183,7 +195,7 @@ exports.createBooking = async (req, res) => {
     fulfillment: { type: fulfillment, fee },
     customerName,
     customerEmail: customerEmail || '',
-    customerPhone: req.user.role === 'customer' ? req.user.phone : text(req.body.customerPhone, 30),
+    customerPhone,
     vehicle: { label: text(req.body.vehicle?.label ?? req.body.vehicleLabel, 120), registration: text(req.body.vehicle?.registration, 40), make: text(req.body.vehicle?.make, 60), model: text(req.body.vehicle?.model, 60) },
     materials,
     pricing: { serviceTotal, materialsTotal, fee, tax, finalTotal: serviceTotal + materialsTotal + fee + tax },
@@ -217,7 +229,7 @@ exports.createBooking = async (req, res) => {
 
   await Customer.findOneAndUpdate(
     { company: company._id, email: String(customerEmail || '').toLowerCase() },
-    { $set: { name: customerName, phone: req.body.customerPhone || req.user.phone || '' }, $setOnInsert: { customerId: `CUST-${crypto.randomInt(100000, 999999)}` } },
+    { $set: { name: customerName, phone: customerPhone }, $setOnInsert: { customerId: `CUST-${crypto.randomInt(100000, 999999)}` } },
     { upsert: Boolean(customerEmail), new: true, setDefaultsOnInsert: true }
   );
   // Free Raast prepayment: customers pay before the business starts; the owner's test account is exempt.

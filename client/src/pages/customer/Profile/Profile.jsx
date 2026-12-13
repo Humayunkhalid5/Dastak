@@ -9,6 +9,8 @@ import AvatarUploader from '../../../components/common/AvatarUploader';
 import { PasswordModal, ThemePicker } from '../../../components/common/AccountSettings';
 import { Alert, Skeleton, Spinner } from '../../../components/ui';
 import { formatCurrency, formatDate } from '../../../utils/helpers';
+import PhoneField from '../../../components/common/PhoneField';
+import { personNameProblem, changedPhoneProblem, textProblem, firstProblem } from '../../../utils/credentials';
 
 function Profile() {
   const navigate = useNavigate();
@@ -33,7 +35,12 @@ function Profile() {
 
   const save = async (event) => {
     event.preventDefault();
-    if (!form.name.trim()) return setError('Your name cannot be empty.');
+    const problem = firstProblem(
+      form.name !== (user?.name || '') ? personNameProblem(form.name, 'Full name') : null,
+      changedPhoneProblem(form.phone, user?.phone || ''),
+      textProblem(form.address, { label: 'Address', max: 300 }),
+    );
+    if (problem) return setError(problem);
     setSaving(true);
     setError('');
     try {
@@ -66,11 +73,11 @@ function Profile() {
             )}
             <AvatarUploader name={form.name} src={avatar || user?.avatar} onChange={setAvatar} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="field"><span className="label">Full name</span><input className="input" required value={form.name} onChange={update('name')} autoComplete="name" /></label>
-              <label className="field"><span className="label">Phone</span><input className="input" type="tel" value={form.phone} onChange={update('phone')} autoComplete="tel" placeholder="+92 300 1234567" /></label>
+              <label className="field"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} value={form.name} onChange={update('name')} autoComplete="name" /></label>
+              <PhoneField value={form.phone} original={user?.phone || ''} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
             </div>
             <label className="field"><span className="label">Email</span><input className="input" value={user?.email || ''} disabled /><span className="hint">Contact support to change your sign-in email.</span></label>
-            <label className="field"><span className="label">Default service address</span><textarea className="textarea min-h-[76px]" rows={2} value={form.address} onChange={update('address')} placeholder="House, street, area, city" /></label>
+            <label className="field"><span className="label">Default service address</span><textarea className="textarea min-h-[76px]" rows={2} maxLength={300} value={form.address} onChange={update('address')} placeholder="House, street, area, city" /></label>
             <Alert>{error}</Alert>
           </div>
           <div className="flex justify-end gap-2 border-t border-line bg-sunken/40 px-5 py-3 sm:px-6">

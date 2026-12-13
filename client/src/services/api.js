@@ -73,6 +73,7 @@ async function request(endpoint, options = {}) {
     const error = new Error(data?.message || `Request failed (${response.status})`);
     error.status = response.status;
     error.requestId = data?.requestId;
+    error.code = data?.code;
     throw error;
   }
   if (method === 'GET' && !options.noCache) cache.set(cacheKey, { timestamp: Date.now(), data });

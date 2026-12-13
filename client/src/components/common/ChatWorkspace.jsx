@@ -72,6 +72,9 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
   const aiStateKey = activeId ? `/chats/${activeId}/ai-state` : null;
   const { data: aiData } = useLiveQuery(aiStateKey, { events: ['ai:state', 'ai:handoff'], keepPrevious: false });
   const aiState = aiData?.state;
+  const [writingOff, setWritingOff] = useState(false);
+  // Off only when Dastak support paused AI for this business.
+  const writingHelpOff = writingOff || aiData?.writingHelp === false;
 
   // "AI assistant is typing…" while a reply is being written.
   useLiveEvent('ai:status', (payload) => {
@@ -122,13 +125,14 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
   };
 
   const suggest = async () => {
-    if (!activeId || suggesting) return;
+    if (!activeId || suggesting || writingHelpOff) return;
     setSuggesting(true);
     try {
       const { suggestion } = await api.post(`/chats/${activeId}/suggest-reply`, {});
       if (suggestion) { setText(suggestion); inputRef.current?.focus(); }
     } catch (requestError) {
-      toast.error(requestError.message);
+      if (requestError.code === 'ai_suspended') setWritingOff(true);
+      else toast.error(requestError.message);
     } finally {
       setSuggesting(false);
     }
@@ -308,7 +312,7 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
               {sendError && <p className="mb-2 text-[12.5px] text-danger-fg">{sendError}</p>}
               {role === 'company' && (
                 <div className="mb-2 flex flex-wrap justify-start gap-2">
-                  <button type="button" onClick={suggest} disabled={suggesting} className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[12px] font-medium text-brand-fg hover:bg-brand-soft/50 disabled:opacity-60">
+                  <button type="button" onClick={suggest} disabled={suggesting || writingHelpOff} title={writingHelpOff ? 'AI features are paused' : undefined} className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[12px] font-medium text-brand-fg hover:bg-brand-soft/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent">
                     {suggesting ? <Spinner className="h-3 w-3" /> : <span aria-hidden="true">✦</span>} Suggest a reply
                   </button>
                   {active.customer && (
@@ -316,6 +320,7 @@ export default function ChatWorkspace({ role, resolveInitial, preparing = false,
                       <span className="material-symbols-outlined text-[15px]">local_offer</span> Special offer
                     </button>
                   )}
+                  {writingHelpOff && <span className="self-center text-[11.5px] text-subtle">AI features are paused for this business by Dastak support.</span>}
                 </div>
               )}
               <div className="flex items-end gap-1.5">

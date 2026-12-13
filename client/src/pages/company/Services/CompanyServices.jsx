@@ -6,6 +6,17 @@ import { useFeedback } from '../../../hooks/useFeedback';
 import { useWorkspace } from '../../../components/company/workspace';
 import { Alert, EmptyState, Modal, SkeletonRows, Spinner, StatusBadge, Tabs } from '../../../components/ui';
 import { formatCurrency } from '../../../utils/helpers';
+import { itemNameProblem, plainTextProblem, numberProblem } from '../../../utils/credentials';
+
+// Every field of the form, checked the same way the server checks it.
+const serviceErrors = (form) => ({
+  name: itemNameProblem(form.name || '', { label: 'Name' }),
+  category: itemNameProblem(form.category || '', { label: 'Category', max: 60 }),
+  price: numberProblem(form.price, { label: 'Price (PKR)', min: 0, max: 10000000 }),
+  unit: itemNameProblem(form.unit || '', { label: 'Price unit', required: false, max: 40 }),
+  durationMinutes: numberProblem(form.durationMinutes, { label: form.kind === 'product' ? 'Preparation time (minutes)' : 'Duration (minutes)', min: 15, max: 10080, integer: true }),
+  description: plainTextProblem(form.description || '', { label: 'Description', max: 800 }),
+});
 
 const BASE_CATEGORIES = ['Installation', 'Repair & Support', 'Home Service', 'Business Service', 'Digital Service', 'Professional Service', 'Retail Product'];
 const blank = (category = '') => ({ name: '', category, price: '', durationMinutes: 60, status: 'Active', description: '', kind: 'service', unit: '' });
@@ -23,12 +34,17 @@ export default function CompanyServices() {
   const [form, setForm] = useState(blank());
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [touched, setTouched] = useState(() => new Set());
+  const errors = serviceErrors(form);
+  const touch = (key) => () => setTouched((current) => (current.has(key) ? current : new Set(current).add(key)));
+  const errorFor = (key) => (touched.has(key) || touched.has('*') ? errors[key] : null);
+  const FieldError = ({ name }) => (errorFor(name) ? <span className="hint text-danger-fg">{errorFor(name)}</span> : null);
   const [writing, setWriting] = useState(false);
   // ✦ AI description from the name, category and price; the owner reviews it before saving.
   const writeDescription = async () => {
     setWriting(true);
     try {
-      const { description } = await api.post('/ai/write/service-description', { name: form.name, category: form.category, price: form.price, unit: form.unit, notes: form.description });
+      const { description } = await api.post('/ai/write/service-description', { name: form.name, category: form.category, price: form.price, unit: form.unit, notes: form.description, kind: form.kind });
       if (description) setForm((current) => ({ ...current, description: description.slice(0, 800) }));
     } catch (requestError) { setFormError(requestError.message); }
     finally { setWriting(false); }
@@ -38,20 +54,23 @@ export default function CompanyServices() {
   const [adding, setAdding] = useState(false);
   const { data: templateData } = useLiveQuery(suggestOpen || !services.length ? '/services/templates' : null, { events: ['workspace:updated'] });
   const templates = templateData?.templates || [];
-  const fresh = templates.filter((row) => !row.added);
+  const fresh = templates.filter((row) => !row.added && row.source === 'starter');
   const categories = [...new Set([...BASE_CATEGORIES, ...(workspace.inventoryCategories || []), ...services.map((service) => service.category)].filter(Boolean))];
 
   const q = query.trim().toLowerCase();
   const list = services.filter((service) => (tab === 'all' || service.status === tab) && (!q || [service.name, service.category, service.description].some((value) => String(value || '').toLowerCase().includes(q))));
 
-  const open = (service = null) => { setEditing(service || 'new'); setForm(service ? { ...service } : blank(categories[0])); setFormError(''); };
+  const open = (service = null) => { setEditing(service || 'new'); setForm(service ? { ...service } : blank(categories[0])); setFormError(''); setTouched(new Set()); };
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.type === 'number' ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value }));
 
   const save = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setFormError('');
-    const payload = { name: form.name, category: form.category, price: Number(form.price), durationMinutes: Number(form.durationMinutes), status: form.status, description: form.description, kind: form.kind || 'service', unit: form.unit || '' };
+    setTouched(new Set(['*']));
+    const problem = Object.values(serviceErrors(form)).find(Boolean);
+    if (problem) { setFormError(problem); return; }
+    setSaving(true);
+    const payload = { name: form.name.trim(), category: form.category, price: Number(form.price), durationMinutes: Number(form.durationMinutes), status: form.status, description: form.description, kind: form.kind || 'service', unit: form.unit || '' };
     try {
       if (editing === 'new') await api.post('/services', payload); else await api.put(`/services/${editing._id}`, payload);
       toast.success(`${form.name} ${editing === 'new' ? 'published' : 'saved'}`);
@@ -138,25 +157,26 @@ export default function CompanyServices() {
               </button>
             ))}
           </fieldset>
-          <label className="field"><span className="label">Name</span><input className="input" required value={form.name} onChange={update('name')} placeholder={form.kind === 'product' ? 'e.g. PlayStation 5 Slim, Chicken biryani (family)' : 'e.g. Pipe leak repair, Haircut & styling'} /></label>
+          <label className="field"><span className="label">Name</span><input className="input" required minLength={2} maxLength={120} value={form.name} onChange={update('name')} onBlur={touch('name')} aria-invalid={Boolean(errorFor('name'))} placeholder={form.kind === 'product' ? 'e.g. PlayStation 5 Slim, Chicken biryani (family)' : 'e.g. Pipe leak repair, Haircut & styling'} /><FieldError name="name" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="field"><span className="label">Category</span><input className="input" required list="service-categories" value={form.category} onChange={update('category')} /><datalist id="service-categories">{categories.map((value) => <option key={value} value={value} />)}</datalist><span className="hint">Customers filter the marketplace by category.</span></label>
-            <label className="field"><span className="label">Price (PKR)</span><input className="input" type="number" min="0" required value={form.price} onChange={update('price')} /></label>
-            <label className="field"><span className="label">Price unit</span><input className="input" list="price-units" value={form.unit || ''} onChange={update('unit')} placeholder="per item" /><datalist id="price-units">{UNITS.map((value) => <option key={value} value={value} />)}</datalist></label>
-            <label className="field"><span className="label">{form.kind === 'product' ? 'Preparation time (minutes)' : 'Duration (minutes)'}</span><input className="input" type="number" min="15" step="5" required value={form.durationMinutes} onChange={update('durationMinutes')} /></label>
+            <label className="field"><span className="label">Category</span><input className="input" required maxLength={60} list="service-categories" value={form.category} onChange={update('category')} onBlur={touch('category')} aria-invalid={Boolean(errorFor('category'))} /><datalist id="service-categories">{categories.map((value) => <option key={value} value={value} />)}</datalist>{errorFor('category') ? <FieldError name="category" /> : <span className="hint">Customers filter the marketplace by category.</span>}</label>
+            <label className="field"><span className="label">Price (PKR)</span><input className="input" type="number" min="0" max="10000000" required value={form.price} onChange={update('price')} onBlur={touch('price')} aria-invalid={Boolean(errorFor('price'))} /><FieldError name="price" /></label>
+            <label className="field"><span className="label">Price unit</span><input className="input" maxLength={40} list="price-units" value={form.unit || ''} onChange={update('unit')} onBlur={touch('unit')} aria-invalid={Boolean(errorFor('unit'))} placeholder="per item" /><datalist id="price-units">{UNITS.map((value) => <option key={value} value={value} />)}</datalist><FieldError name="unit" /></label>
+            <label className="field"><span className="label">{form.kind === 'product' ? 'Preparation time (minutes)' : 'Duration (minutes)'}</span><input className="input" type="number" min="15" max="10080" step="5" required value={form.durationMinutes} onChange={update('durationMinutes')} onBlur={touch('durationMinutes')} aria-invalid={Boolean(errorFor('durationMinutes'))} /><FieldError name="durationMinutes" /></label>
             <label className="field"><span className="label">Visibility</span><select className="select" value={form.status} onChange={update('status')}><option value="Active">Published</option><option value="Inactive">Hidden</option></select></label>
           </div>
           <label className="field">
             <span className="flex items-center justify-between gap-2"><span className="label">Description</span>
               <button type="button" className="text-[12px] font-medium text-brand-fg hover:underline disabled:opacity-60" disabled={writing || !String(form.name || '').trim()} onClick={writeDescription}>{writing ? 'Writing…' : `✦ ${form.description ? 'Improve' : 'Write'} with AI`}</button>
             </span>
-            <textarea className="textarea" rows={3} maxLength={800} value={form.description} onChange={update('description')} placeholder="What's included, what customers should prepare." />
+            <textarea className="textarea" rows={3} maxLength={800} value={form.description} onChange={update('description')} onBlur={touch('description')} aria-invalid={Boolean(errorFor('description'))} placeholder="What's included, what customers should prepare." />
+            <FieldError name="description" />
           </label>
           <Alert>{formError}</Alert>
         </form>
       </Modal>
 
-      <Modal open={suggestOpen} onClose={() => setSuggestOpen(false)} title={`Suggested for ${templateData?.category || 'your business'}`} description="Common offerings for your business type. Add them and edit prices any time." size="lg"
+      <Modal open={suggestOpen} onClose={() => setSuggestOpen(false)} title={`Suggested for ${templateData?.category || 'your business'}`} description="Picked for your business from what you already offer, what similar businesses near you sell and your business type. Add them and edit prices any time." size="lg"
         footer={<><button type="button" className="btn btn-secondary" onClick={() => setSuggestOpen(false)}>Close</button><button type="button" className="btn btn-primary" disabled={adding || !picked.size} onClick={() => addSuggestions([...picked])}>{adding ? <><Spinner /> Adding</> : `Add ${picked.size || ''} selected`}</button></>}>
         {templates.length ? (
           <ul className="divide-y divide-line rounded-2xl border border-line">
@@ -164,7 +184,7 @@ export default function CompanyServices() {
               <li key={row.name}>
                 <label className={`flex items-start gap-3 px-4 py-3 ${row.added ? 'opacity-60' : 'cursor-pointer hover:bg-sunken/50'}`}>
                   <input type="checkbox" className="checkbox mt-1" disabled={row.added} checked={row.added || picked.has(row.name)} onChange={(event) => setPicked((current) => { const next = new Set(current); if (event.target.checked) next.add(row.name); else next.delete(row.name); return next; })} />
-                  <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">{row.name}</span><span className="block text-[12.5px] text-muted">{row.description}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">{row.name}</span><span className="block text-[12.5px] text-muted">{row.description}</span>{row.why && <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-fg"><span className="material-symbols-outlined text-[14px]">{row.source === 'ai' ? 'auto_awesome' : 'insights'}</span>{row.why}</span>}</span>
                   <span className="text-right"><span className="block whitespace-nowrap text-[14px] font-semibold tabular-nums">{row.price ? formatCurrency(row.price) : 'Free'}</span><span className="block text-[11.5px] text-subtle">{row.added ? 'Already added' : `${row.kind === 'product' ? 'Product' : 'Service'} · ${row.unit}`}</span></span>
                 </label>
               </li>

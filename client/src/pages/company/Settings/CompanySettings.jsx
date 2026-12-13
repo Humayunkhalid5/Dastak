@@ -5,6 +5,8 @@ import { useFeedback } from '../../../hooks/useFeedback';
 import AvatarUploader from '../../../components/common/AvatarUploader';
 import { PasswordModal, ThemePicker } from '../../../components/common/AccountSettings';
 import { Alert, Spinner } from '../../../components/ui';
+import PhoneField from '../../../components/common/PhoneField';
+import { personNameProblem, changedPhoneProblem, textProblem, firstProblem } from '../../../utils/credentials';
 
 function CompanySettings() {
   const { user, updateProfile } = useAuth();
@@ -24,8 +26,15 @@ function CompanySettings() {
 
   const save = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setError('');
+    const problem = firstProblem(
+      owner.name !== (user?.name || '') ? personNameProblem(owner.name, 'Full name') : null,
+      changedPhoneProblem(owner.phone, user?.phone || ''),
+      textProblem(owner.city, { label: 'City', max: 80 }),
+      textProblem(owner.address, { label: 'Address', max: 300 }),
+    );
+    if (problem) { setError(problem); return; }
+    setSaving(true);
     try { await updateProfile({ ...owner, ...(avatar ? { avatar } : {}) }); setAvatar(null); toast.success('Account saved'); }
     catch (requestError) { setError(requestError.message); }
     finally { setSaving(false); }
@@ -40,12 +49,12 @@ function CompanySettings() {
         <div className="grid gap-5 p-5 sm:p-6">
           <AvatarUploader name={owner.name} src={avatar || user?.avatar} onChange={setAvatar} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="field"><span className="label">Full name</span><input className="input" required value={owner.name} onChange={update('name')} /></label>
-            <label className="field"><span className="label">Phone</span><input className="input" type="tel" value={owner.phone} onChange={update('phone')} /></label>
-            <label className="field"><span className="label">City</span><input className="input" value={owner.city} onChange={update('city')} /></label>
+            <label className="field"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} autoComplete="name" value={owner.name} onChange={update('name')} /></label>
+            <PhoneField value={owner.phone} original={user?.phone || ''} onChange={(phone) => setOwner((current) => ({ ...current, phone }))} />
+            <label className="field"><span className="label">City</span><input className="input" maxLength={80} value={owner.city} onChange={update('city')} /></label>
             <label className="field"><span className="label">Email</span><input className="input" value={user?.email || ''} disabled /></label>
           </div>
-          <label className="field"><span className="label">Address</span><input className="input" value={owner.address} onChange={update('address')} /></label>
+          <label className="field"><span className="label">Address</span><input className="input" maxLength={300} value={owner.address} onChange={update('address')} /></label>
           <Alert>{error}</Alert>
         </div>
         <div className="flex justify-end gap-2 border-t border-line bg-sunken/40 px-5 py-3 sm:px-6">

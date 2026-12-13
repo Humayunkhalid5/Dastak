@@ -3,6 +3,7 @@
 // Every change asks for a reason; the server writes it to the audit history.
 import { useEffect, useState } from 'react';
 import { DataTable, Empty, Icon, Modal, Status } from './ui.jsx';
+import { changedPhoneProblem, normalizePhoneInput, numberProblem, firstProblem } from './credentials.js';
 
 const num = (value) => Number(value || 0).toLocaleString('en-PK');
 const when = (value) => (value ? new Date(value).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -23,6 +24,15 @@ function ReasonModal({ action, onClose, onDone, api, toast }) {
   const submit = async (event) => {
     event.preventDefault();
     if (reason.trim().length < 3) { setError('Give a short reason. It is saved in the audit history.'); return; }
+    if (action.kind === 'plan') {
+      // The same 11-digit phone rule as every other form; a number saved before it may stay as it is.
+      const problem = firstProblem(
+        numberProblem(limit, { label: 'Custom AI reply limit', required: false, min: 0, max: 1000000, integer: true }),
+        waId.trim() && !/^\d{6,30}$/.test(waId.trim()) ? 'Use the numeric phone number ID from Meta (digits only)' : null,
+        changedPhoneProblem(waPhone.trim(), action.company?.whatsappDisplayPhone || ''),
+      );
+      if (problem) { setError(problem); return; }
+    }
     setBusy(true); setError('');
     try {
       let body;
@@ -46,13 +56,13 @@ function ReasonModal({ action, onClose, onDone, api, toast }) {
               </select>
             </label>
             <label className="field"><span className="label">Custom monthly AI reply limit (leave empty to use the plan)</span>
-              <input className="input" type="number" min="0" value={limit} onChange={(event) => setLimit(event.target.value)} />
+              <input className="input" type="number" min="0" max="1000000" step="1" value={limit} onChange={(event) => setLimit(event.target.value)} />
             </label>
             <label className="field"><span className="label">WhatsApp phone number ID (from Meta, leave empty to disconnect)</span>
-              <input className="input" inputMode="numeric" value={waId} onChange={(event) => setWaId(event.target.value)} />
+              <input className="input" inputMode="numeric" maxLength={30} value={waId} onChange={(event) => setWaId(event.target.value.replace(/\D/g, ''))} />
             </label>
-            <label className="field"><span className="label">WhatsApp number shown to staff</span>
-              <input className="input" value={waPhone} onChange={(event) => setWaPhone(event.target.value)} placeholder="+92 300 1234567" />
+            <label className="field"><span className="label">WhatsApp number shown to staff (11 digits, numbers only)</span>
+              <input className="input" type="tel" inputMode="numeric" maxLength={waPhone === (action.company?.whatsappDisplayPhone || '') && waPhone.length > 11 ? undefined : 11} value={waPhone} onChange={(event) => setWaPhone(normalizePhoneInput(event.target.value))} placeholder="03001234567" />
             </label>
           </>
         )}

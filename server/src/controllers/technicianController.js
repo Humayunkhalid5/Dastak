@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const Technician = require('../models/Technician');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
@@ -6,6 +7,33 @@ const { pick } = require('../utils/http');
 const { validateAvatar } = require('../utils/uploads');
 const { acceptImage } = require('../utils/storage');
 const { broadcastMarketplace } = require('../socket');
+const { personNameProblem, changedPhoneProblem, emailProblem, textProblem, numberProblem, firstProblem, normalizeEmail, cleanName } = require('../utils/credentials');
+
+const STATUSES = ['Available', 'On Job', 'En Route', 'Off Duty'];
+
+/** Checks a technician's fields; `current` is the saved record when editing. Returns an error message or null. */
+function technicianProblem(data, current = null) {
+  if (['name', 'role', 'phone', 'email'].some((key) => data[key] !== undefined && typeof data[key] !== 'string')) return 'Some fields have an invalid format';
+  if (data.skills !== undefined && (!Array.isArray(data.skills) || data.skills.length > 30 || data.skills.some((skill) => typeof skill !== 'string' || !skill.trim() || skill.trim().length > 60))) return 'Skills must be a list of up to 30 short names (60 characters each)';
+  return firstProblem(
+    (!current || data.name !== undefined) && (!current || data.name !== current.name) ? personNameProblem(data.name, 'Full name') : null,
+    textProblem(data.role, { label: 'Role', max: 60 }),
+    data.phone !== undefined ? changedPhoneProblem(data.phone, current?.phone) : null,
+    data.email !== undefined && data.email !== current?.email ? emailProblem(data.email) : null,
+    data.experienceYears !== undefined ? numberProblem(data.experienceYears, { label: 'Experience (years)', min: 0, max: 60, integer: true }) : null,
+    data.status !== undefined && !STATUSES.includes(data.status) ? `Availability must be one of: ${STATUSES.join(', ')}` : null,
+  );
+}
+
+function cleanTechnician(data) {
+  if (data.name !== undefined) data.name = cleanName(data.name);
+  if (data.role !== undefined) data.role = data.role.trim();
+  if (data.phone !== undefined) data.phone = data.phone.trim();
+  if (data.email) data.email = normalizeEmail(data.email) || data.email.trim().toLowerCase();
+  if (data.experienceYears !== undefined) data.experienceYears = Number(data.experienceYears);
+  if (data.skills) data.skills = [...new Set(data.skills.map((skill) => skill.trim()))];
+  return data;
+}
 
 async function updateTechnicianRating(technicianId) {
   if (!technicianId) return null;
@@ -44,6 +72,9 @@ exports.getTechnicians = async (req, res) => {
 
 exports.createTechnician = async (req, res) => {
   const data = pick(req.body, ['name', 'role', 'phone', 'email', 'experienceYears', 'status', 'avatar', 'skills']);
+  const problem = technicianProblem(data);
+  if (problem) return res.status(400).json({ message: problem });
+  cleanTechnician(data);
   if (data.avatar) data.avatar = await acceptImage(data.avatar, validateAvatar, 'avatars');
   const technician = await Technician.create({ ...data, company: req.company._id, techId: `TECH-${crypto.randomInt(100000, 999999)}` });
   broadcastMarketplace('technician', req.company._id);
@@ -52,6 +83,11 @@ exports.createTechnician = async (req, res) => {
 
 exports.updateTechnician = async (req, res) => {
   const updates = pick(req.body, ['name', 'role', 'phone', 'email', 'experienceYears', 'status', 'avatar', 'skills']);
+  const current = mongoose.isValidObjectId(req.params.id) ? await Technician.findOne({ _id: req.params.id, company: req.company._id }).lean() : null;
+  if (!current) return res.status(404).json({ message: 'Technician not found' });
+  const problem = technicianProblem(updates, current);
+  if (problem) return res.status(400).json({ message: problem });
+  cleanTechnician(updates);
   if (updates.avatar) updates.avatar = await acceptImage(updates.avatar, validateAvatar, 'avatars');
   const technician = await Technician.findOneAndUpdate({ _id: req.params.id, company: req.company._id }, updates, { new: true, runValidators: true });
   if (!technician) return res.status(404).json({ message: 'Technician not found' });

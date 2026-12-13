@@ -4,6 +4,7 @@ import { useLiveQuery } from '../../../hooks/useLiveQuery';
 import { usePageChrome } from '../../../hooks/usePageChrome';
 import { useFeedback } from '../../../hooks/useFeedback';
 import { Alert, EmptyState, SkeletonRows, Spinner } from '../../../components/ui';
+import { normalizePhoneInput } from '../../../utils/credentials';
 
 const pkr = (value) => `PKR ${Number(value || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const when = (value) => (value ? new Date(value).toLocaleString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
@@ -27,7 +28,14 @@ function AccountForm({ account, onSaved }) {
   const [error, setError] = useState('');
   const save = async (event) => {
     event.preventDefault();
-    setBusy(true); setError('');
+    setError('');
+    // The same checks the server makes, so mistakes show before saving.
+    const number = form.accountNumber.replace(/\s+/g, '').toUpperCase();
+    const problem = form.accountTitle.trim().length < 3 ? 'Enter the account title exactly as the bank or wallet shows it'
+      : form.method === 'bank' ? (!/^PK\d{2}[A-Z]{4}[A-Z0-9]{16}$/.test(number) ? 'Enter a valid Pakistani IBAN (24 characters, starts with PK)' : form.bankName.trim().length < 2 ? 'Enter the bank name' : null)
+        : (!/^03\d{9}$/.test(number) ? 'Enter the 11-digit mobile number of the wallet, e.g. 03001234567' : null);
+    if (problem) { setError(problem); return; }
+    setBusy(true);
     try { await api.put('/company/payout-account', form); toast.success('Payout account saved.'); onSaved(); }
     catch (requestError) { setError(requestError.message); }
     finally { setBusy(false); }
@@ -41,12 +49,12 @@ function AccountForm({ account, onSaved }) {
       </div>
       <div className="grid gap-2 sm:grid-cols-3">
         {[['easypaisa', 'Easypaisa'], ['jazzcash', 'JazzCash'], ['bank', 'Bank account']].map(([value, label]) => (
-          <button key={value} type="button" onClick={() => setForm({ ...form, method: value })} aria-pressed={form.method === value} className={`rounded-xl border px-4 py-2.5 text-[13.5px] font-semibold ${form.method === value ? 'border-brand bg-brand-soft/50 ring-1 ring-brand' : 'border-line hover:border-line-strong'}`}>{label}</button>
+          <button key={value} type="button" onClick={() => setForm({ ...form, method: value, ...((value === 'bank') !== bank ? { accountNumber: '' } : {}) })} aria-pressed={form.method === value} className={`rounded-xl border px-4 py-2.5 text-[13.5px] font-semibold ${form.method === value ? 'border-brand bg-brand-soft/50 ring-1 ring-brand' : 'border-line hover:border-line-strong'}`}>{label}</button>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-[13px] font-medium">Account title<input className="input" value={form.accountTitle} maxLength={80} onChange={(event) => setForm({ ...form, accountTitle: event.target.value })} placeholder="Exactly as the bank or wallet shows it" /></label>
-        <label className="grid gap-1.5 text-[13px] font-medium">{bank ? 'IBAN' : 'Wallet mobile number'}<input className="input font-mono" value={form.accountNumber} maxLength={40} onChange={(event) => setForm({ ...form, accountNumber: event.target.value })} placeholder={bank ? 'PK00ABCD0000000000000000' : '03001234567'} /></label>
+        <label className="grid gap-1.5 text-[13px] font-medium">{bank ? 'IBAN' : 'Wallet mobile number'}<input className="input font-mono" value={form.accountNumber} maxLength={bank ? 34 : 11} inputMode={bank ? 'text' : 'numeric'} onChange={(event) => setForm({ ...form, accountNumber: bank ? event.target.value.toUpperCase() : normalizePhoneInput(event.target.value) })} placeholder={bank ? 'PK00ABCD0000000000000000' : '03001234567'} /></label>
         {bank && <label className="grid gap-1.5 text-[13px] font-medium">Bank name<input className="input" value={form.bankName} maxLength={60} onChange={(event) => setForm({ ...form, bankName: event.target.value })} placeholder="e.g. Meezan Bank" /></label>}
       </div>
       <Alert>{error}</Alert>

@@ -133,7 +133,7 @@ async function keywordCopilot(req, res) {
   }
 
   // 4. Revenue / Financial summary query
-  if (lower.includes('revenue') || lower.includes('sales') || lower.includes('financial') || lower.includes('stat')) {
+  if (/\b(revenue|sales|financial|stats?|statistics|earnings?|income|kamai|overview)\b/.test(lower)) {
     const [payments, completedCount, pendingCount, lowStockCount] = await Promise.all([
       Payment.find({ company: companyId, status: 'recorded' }).lean(),
       Booking.countDocuments({ company: companyId, status: { $in: ['Completed', 'Paid'] } }),
@@ -150,9 +150,78 @@ async function keywordCopilot(req, res) {
     });
   }
 
+  // 5. Other questions: answer from the read tools the LLM Copilot uses.
+  const answered = await toolAnswer(req.company, prompt);
+  if (answered) return res.json(answered);
+
   // Default response
-  const helpText = `I am your Dastak AI Operations Copilot. How can I help you today?\n\n**Try asking:**\n• *"Which technicians are overloaded today?"*\n• *"Who should handle the latest pending booking?"*\n• *"Assign top candidate to pending booking"*\n• *"Summarize today's revenue and stats"*`;
+  const greeting = /^\s*(hi+|hello+|hey+|hlo+|hy+|salam|aoa|assalam[ou] ?alaikum)\b[\s!.?]*$/i.test(prompt);
+  const helpText = `${greeting ? 'Hi! I am your Dastak Operations Copilot.' : `I couldn't find an answer to "${prompt.slice(0, 80)}" in your bookings, staff, stock, reviews, catalogue or knowledge base.`}${llmUsable(req.company) ? '' : ' Copilot is in basic mode (no AI key on the server), so it understands simpler questions.'}\n\n**Try asking:**\n• *"Which technicians are overloaded today?"*\n• *"Who should handle the latest pending booking?"*\n• *"Assign top candidate to pending booking"*\n• *"Summarize today's revenue and stats"*\n• *"Which chats are waiting for a reply?"*\n• *"Which stock is running low?"*\n• *"Show low-rated reviews"*`;
   return res.json({ reply: helpText, data: null });
+}
+
+const pkr = (value) => `PKR ${Number(value || 0).toLocaleString('en-PK')}`;
+const COPILOT_INTENTS = [
+  ['waiting', /\b(waiting|unanswered|unread|reply|chats?|messages?|inbox|intezar|jawab nahi)\b/],
+  ['stock', /\b(stock|inventory|reorder|restock|khatam|kam (hai|hain|ho))\b/],
+  ['reviews', /\b(reviews?|ratings?|feedback|complain(t|ts)?|shikayat)\b/],
+  ['forecast', /\b(forecast|predict(ion)?|demand|next week|agl[ae] hafte|trend|pricing)\b/],
+  ['staff', /\b(staff|technicians?|team|workers?|employees?|karigar)\b/],
+  ['bookings', /\b(bookings?|orders?|jobs?|pending|today|aaj|kal|yesterday|cancel(led)?|completed?|in progress|status)\b/],
+];
+
+/** Keyword NLP over the Copilot's read tools, for when no model is available. */
+async function toolAnswer(companyRef, prompt) {
+  const lower = prompt.toLowerCase();
+  const intent = COPILOT_INTENTS.find(([, pattern]) => pattern.test(lower))?.[0];
+  const company = await Company.findById(companyRef._id).lean();
+  const ctx = { companyId: company._id, company, now: new Date(), prompt, proposals: [], groundedNumbers: new Set() };
+  const tool = (name) => require('../ai/copilot/tools').COPILOT_TOOLS.find((entry) => entry.name === name);
+  const run = (name, input = {}) => tool(name).handler(ctx, tool(name).input.parse(input));
+
+  if (intent === 'waiting') {
+    const { waiting, handoffs } = await run('get_waiting_customers');
+    if (!waiting.length && !handoffs.length) return { reply: 'No customer is waiting for a reply right now.', data: null };
+    const lines = [...waiting.slice(0, 6).map((row) => `• **${row.customer || 'Customer'}** (${row.reference}): ${row.unread} unread, waiting ${row.waitingMinutes} min`), ...handoffs.slice(0, 4).map((row) => `• **${row.customer || 'Customer'}** (${row.reference}): handed to the team by the AI`)];
+    return { reply: `**${waiting.length}** chat(s) waiting for a reply:\n\n${lines.join('\n')}`, data: { waiting, handoffs } };
+  }
+  if (intent === 'stock') {
+    const { items } = await run('get_low_stock');
+    if (!items.length) return { reply: 'All stock items are above their reorder level.', data: null };
+    return { reply: `**${items.length}** item(s) at or below the reorder level:\n\n${items.slice(0, 8).map((row) => `• **${row.name}**: ${row.quantity}${row.unit ? ` ${row.unit}` : ''} left (reorder at ${row.reorderLevel})`).join('\n')}`, data: { items } };
+  }
+  if (intent === 'reviews') {
+    const low = /\b(bad|low|negative|complain|shikayat|bura|kharab)\b/.test(lower);
+    const { reviews } = await run('get_reviews', { maxRating: low ? 3 : 5, unrepliedOnly: /\b(unreplied|no reply|without reply|jawab)\b/.test(lower) });
+    if (!reviews.length) return { reply: low ? 'No low-rated reviews found.' : 'No reviews found yet.', data: null };
+    const avg = reviews.reduce((sum, row) => sum + row.rating, 0) / reviews.length;
+    return { reply: `Latest ${reviews.length} review(s), average **${avg.toFixed(1)}/5**:\n\n${reviews.slice(0, 6).map((row) => `• **${row.customer}** ${row.rating}★: ${String(row.comment || '').slice(0, 90)}${row.replied ? '' : ' _(no reply yet)_'}`).join('\n')}`, data: { reviews } };
+  }
+  if (intent === 'forecast') {
+    const forecast = await run('get_forecast');
+    const demand = forecast.demandNext7Days.slice(0, 5).map((row) => `• **${row.service}**: ~${row.expected} expected (last week ${row.lastWeek}, ${row.trend})`);
+    const reorder = forecast.reorder.slice(0, 4).map((row) => `• Reorder **${row.item}**: ${row.reorderQuantity} by ${row.orderBy}`);
+    if (!demand.length && !reorder.length) return { reply: 'Not enough history yet for a forecast. It improves as bookings come in.', data: null };
+    return { reply: ['**Next 7 days**', ...demand, ...(reorder.length ? ['', '**Stock to reorder**', ...reorder] : [])].join('\n'), data: forecast };
+  }
+  if (intent === 'staff') {
+    const { staff } = await run('get_staff_workload');
+    if (!staff.length) return { reply: 'You have not added any staff yet.', data: null };
+    return { reply: `**${staff.length}** staff member(s):\n\n${staff.slice(0, 10).map((row) => `• **${row.name}** (${row.status}): ${row.activeJobs}/${row.capacity} active jobs`).join('\n')}`, data: { staff } };
+  }
+  if (intent === 'bookings') {
+    const { STATUSES } = require('../ai/copilot/tools');
+    const status = STATUSES.find((value) => lower.includes(value.toLowerCase())) || (/\bcancel/.test(lower) ? 'Cancelled' : undefined);
+    const lastHours = /\b(today|aaj)\b/.test(lower) ? 24 : /\b(yesterday|kal)\b/.test(lower) ? 48 : undefined;
+    const { totalMatching, bookings } = await run('list_bookings', { status, lastHours, limit: 8 });
+    const scope = `${status ? `${status} ` : ''}booking(s)${lastHours === 24 ? ' today' : lastHours ? ' since yesterday' : status ? '' : ' in the last 7 days'}`;
+    if (!totalMatching) return { reply: `No ${scope}.`, data: null };
+    return { reply: `**${totalMatching}** ${scope}:\n\n${bookings.map((row) => `• **${row.reference}** ${row.item} for ${row.customer || 'customer'}: ${row.status}${row.totalPKR ? `, ${pkr(row.totalPKR)}` : ''}${row.staff ? ` (${row.staff})` : ''}`).join('\n')}`, data: { bookings } };
+  }
+  // Catalogue, hours, delivery and the knowledge base (same RAG the chat assistant uses).
+  const offline = await require('../ai/offline').answerQuestion({ company, question: prompt }).catch(() => null);
+  if (offline?.text && !['greeting', 'thanks'].includes(offline.intent)) return { reply: offline.text, data: null };
+  return null;
 }
 
 /** LLM Copilot when a model is configured; the keyword Copilot otherwise. */

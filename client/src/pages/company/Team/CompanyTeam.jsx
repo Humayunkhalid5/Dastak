@@ -4,6 +4,7 @@ import { usePageChrome } from '../../../hooks/usePageChrome';
 import { useFeedback } from '../../../hooks/useFeedback';
 import { useLiveQuery, revalidate } from '../../../hooks/useLiveQuery';
 import { Alert, Field, SkeletonRows, Spinner } from '../../../components/ui';
+import { personNameProblem, emailProblem, firstProblem } from '../../../utils/credentials';
 
 const TEAM = '/team';
 const ROLE_LABEL = { owner: 'Owner', manager: 'Manager', agent: 'Team member' };
@@ -16,6 +17,8 @@ function InviteForm({ canInviteManagers, seats }) {
   const full = seats && seats.used >= seats.limit;
   const submit = async (event) => {
     event.preventDefault();
+    const problem = firstProblem(emailProblem(form.email, { required: true }), form.name.trim() ? personNameProblem(form.name) : null);
+    if (problem) { toast.error(problem); return; }
     setBusy(true);
     try {
       const result = await api.post(`${TEAM}/invites`, form);
@@ -31,8 +34,8 @@ function InviteForm({ canInviteManagers, seats }) {
     <section className="card">
       <div className="card-header"><div><h2 className="card-title">Invite someone</h2><p className="text-[12.5px] text-subtle">They get an email with a link (and you can share the link on WhatsApp). Links work for 7 days.</p></div></div>
       <form onSubmit={submit} className="grid gap-3 p-5 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end sm:p-6">
-        <Field label="Email"><input className="input" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></Field>
-        <Field label="Name (optional)"><input className="input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
+        <Field label="Email"><input className="input" type="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></Field>
+        <Field label="Name (optional)"><input className="input" maxLength={80} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
         <Field label="Role">
           <select className="input" value={form.teamRole} onChange={(event) => setForm({ ...form, teamRole: event.target.value })}>
             <option value="agent">Team member</option>

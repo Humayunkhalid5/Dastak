@@ -2,11 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 // The admin app shares the client's dependency runtime (see package.json scripts).
 import { io } from '../../client/node_modules/socket.io-client/dist/socket.io.esm.min.js';
 import AiConsole from './AiConsole.jsx';
-import Billing from './Billing.jsx';
-import Trust from './Trust.jsx';
 import { PaymentChecks, PaymentLogs } from './RaastPayments.jsx';
 import Payouts from './Payouts.jsx';
-import { passwordProblem, signupPasswordProblem, PASSWORD_MIN } from './credentials.js';
+import { passwordProblem, signupPasswordProblem, normalizeEmail, PASSWORD_MIN } from './credentials.js';
 import { applyLanguage, savedLanguage } from './i18n/index.js';
 import { DataTable, Empty, Icon, Logo, LogoMark, Modal, Skeleton, Status, ToastProvider, useToast } from './ui.jsx';
 
@@ -17,7 +15,6 @@ const SECTIONS = [
     ['requests', 'approval', 'Registration requests'],
     ['companies', 'domain', 'Companies'],
     ['removal', 'gpp_maybe', 'Access & listing'],
-    ['trust', 'verified_user', 'Trust & quality'],
   ]],
   ['Operations', [
     ['bookings', 'work', 'Jobs'],
@@ -25,7 +22,6 @@ const SECTIONS = [
     ['paylogs', 'account_balance', 'Payment logs'],
     ['payouts', 'send_money', 'Business payouts'],
     ['payments', 'payments', 'Finance'],
-    ['billing', 'receipt_long', 'Plan billing'],
     ['reviews', 'star', 'Ratings & reviews'],
     ['users', 'group', 'Users'],
     ['support', 'support_agent', 'Support'],
@@ -45,13 +41,11 @@ const DESCRIPTIONS = {
   requests: 'Review documents before a company goes live',
   companies: 'Every registered company and its approval state',
   removal: 'Control portal access and marketplace visibility',
-  trust: 'Fake reviews, duplicate businesses, spam and off-platform payment signals',
   bookings: 'All jobs across the platform',
   paychecks: 'Raast payments waiting for a person, and bank alerts that matched no booking',
   paylogs: 'Payment & Fulfillment Logs: every verified booking payment, permanent',
   payouts: 'What each business is owed, commission, and every payout sent',
   payments: 'Recorded revenue and the payment ledger',
-  billing: 'Monthly plan invoices for businesses and their payments',
   reviews: 'Published customer feedback',
   users: 'Customer and company accounts',
   support: 'Messages from the public contact form and users',
@@ -61,7 +55,7 @@ const DESCRIPTIONS = {
   ai: 'Assistant usage, plans, safety review and the platform AI switch',
 };
 const IDS = new Set(FLAT.map(([id]) => id));
-const ENDPOINT = { overview: '/overview', health: '/traffic', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', payouts: '/payouts', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview', billing: '/billing/invoices', trust: '/trust' };
+const ENDPOINT = { overview: '/overview', health: '/traffic', reports: '/overview', requests: '/requests', companies: '/companies', removal: '/companies', bookings: '/bookings', payments: '/payments', paychecks: '/payment-checks', paylogs: '/payment-ledger', payouts: '/payouts', reviews: '/reviews', users: '/users', support: '/support', ai: '/ai/overview' };
 const TOKEN_KEY = 'dastak-admin-token';
 const store = (method, key, value) => { try { return method === 'get' ? localStorage.getItem(key) : method === 'set' ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return null; } };
 
@@ -76,19 +70,6 @@ async function api(path, options = {}) {
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (!response.ok) { const error = new Error(data?.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
   return data;
-}
-
-/** Download a file (e.g. an invoice PDF) from the admin API with the session token. */
-async function downloadFile(path, filename) {
-  const base = apiBase();
-  const url = base ? (base.endsWith('/api') ? `${base}/admin${path}` : `${base}/api/admin${path}`) : `/api/admin${path}`;
-  const response = await fetch(url, { credentials: 'include', headers: store('get', TOKEN_KEY) ? { Authorization: `Bearer ${store('get', TOKEN_KEY)}` } : {} });
-  if (!response.ok) throw new Error(`Download failed (${response.status})`);
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(await response.blob());
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
 const money = (value) => `PKR ${Number(value || 0).toLocaleString('en-PK')}`;
@@ -193,7 +174,7 @@ function Login({ onLogin }) {
           <h2>Run the whole marketplace from one place.</h2>
           <p>Approve businesses, follow every job and payment, and keep reviews honest.</p>
           <ul className="login-brand__list">
-            {[['verified', 'Business approvals', 'Check documents and approve new companies.'], ['receipt_long', 'Jobs and payments', 'See every booking, invoice and payout.'], ['gavel', 'Trust and quality', 'Spot fake reviews and off-platform payments.']].map(([icon, title, text]) => (
+            {[['verified', 'Business approvals', 'Check documents and approve new companies.'], ['receipt_long', 'Jobs and payments', 'See every booking, invoice and payout.'], ['star', 'Reviews and support', 'Keep reviews honest and answer every ticket.']].map(([icon, title, text]) => (
               <li key={title}><span className="login-brand__icon"><Icon name={icon} /></span><span><b>{title}</b><small>{text}</small></span></li>
             ))}
           </ul>
@@ -950,6 +931,8 @@ function Settings({ user, onUpdate }) {
     setBusy(true);
     setError('');
     try {
+      if (!normalizeEmail(form.email)) { setError('Enter a valid Admin email address'); setBusy(false); return; }
+      if (Boolean(form.currentPassword) !== Boolean(form.newPassword)) { setError('Both current and new password are required'); setBusy(false); return; }
       const weak = form.newPassword ? passwordProblem(form.newPassword, { email: form.email, name: user.name }) : null;
       if (weak) { setError(weak); setBusy(false); return; }
       const result = await api('/settings', { method: 'PUT', body: JSON.stringify(form) });
@@ -1128,8 +1111,6 @@ function Console({ user, setUser }) {
       case 'users': return <Users data={data} mutate={mutate} />;
       case 'support': return <Support data={data} mutate={mutate} />;
       case 'ai': return <AiConsole data={data} api={api} toast={toast} reload={() => load('ai', true)} />;
-      case 'trust': return <Trust data={data} api={api} toast={toast} reload={() => load('trust', true)} />;
-      case 'billing': return <Billing data={data} api={api} download={downloadFile} toast={toast} reload={() => load('billing', true)} />;
       case 'health': return <Health data={data} />;
       case 'settings': return <Settings user={user} onUpdate={setUser} />;
       default: return null;
@@ -1178,8 +1159,6 @@ function Console({ user, setUser }) {
           {titleIcon && <span className="topbar-icon" aria-hidden="true"><Icon name={titleIcon} fill /></span>}
           <div><h1>{title}</h1><p>{DESCRIPTIONS[section]}</p></div>
           <span className="topbar-spacer" />
-          <span className={`live ${connected ? 'on' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={() => load(section)} title="Refresh" aria-label="Refresh"><Icon name="refresh" /></button>
           <button type="button" className="btn btn-ghost btn-sm" translate="no" lang={language === 'ur' ? 'en' : 'ur'} onClick={() => setLanguageState(language === 'ur' ? 'en' : 'ur')} aria-label={language === 'ur' ? 'View in English' : 'اردو میں دیکھیں'}>{language === 'ur' ? 'English' : 'اردو'}</button>
           <button type="button" className="btn btn-ghost btn-icon" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme"><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} /></button>
           <NotificationBell go={setSection} items={[

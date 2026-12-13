@@ -61,7 +61,10 @@ exports.list = async (req, res) => {
 
 const inviteSchema = z.object({
   email: z.string().refine((value) => Boolean(normalizeEmail(value)), 'Enter a valid email address').transform((value) => normalizeEmail(value)),
-  name: z.string().trim().max(100).optional().default(''),
+  name: z.string().trim().max(100).superRefine((value, ctx) => {
+    const problem = value ? personNameProblem(value) : null;
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  }).optional().default(''),
   teamRole: z.enum(['manager', 'agent']).default('agent'),
 });
 

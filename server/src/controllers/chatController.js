@@ -165,8 +165,13 @@ exports.getAiState = async (req, res) => {
   const booking = await authorizedBooking(req, req.params.bookingId);
   if (!booking) return res.status(404).json({ message: 'Conversation not found' });
   const state = await aiChat.loadState(booking);
-  const company = await Company.findById(booking.company).select('name owner approvalStatus aiSettings').lean();
-  return res.json({ state: await aiChat.stateView(state, company, req.user.role) });
+  const company = await Company.findById(booking.company).select('name owner approvalStatus aiSettings plan.aiSuspended').lean();
+  const body = { state: await aiChat.stateView(state, company, req.user.role) };
+  // Staff see whether AI writing help (Suggest a reply) may run, so the chat can
+  // disable the button instead of failing on every click. Without an AI key it
+  // still drafts from the company's own data; only a Dastak pause turns it off.
+  if (req.user.role === 'company') body.writingHelp = require('../ai/platformSwitch').companyAiAllowed(company);
+  return res.json(body);
 };
 
 exports.requestHandoff = async (req, res) => {

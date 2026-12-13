@@ -49,6 +49,56 @@ test('names: letters (any script) only for people; no markup or @ anywhere', () 
   for (const phone of ['0300 1234567', '+92 300 1234567', '0300-1234567', '0300123456', '030012345678', 'call me']) assert.ok(phoneProblem(phone), phone);
 });
 
+test('every form shares the phone, email, text and number checks', () => {
+  const { normalizePhoneInput, changedPhoneProblem, emailProblem, textProblem, numberProblem } = require('../src/utils/credentials');
+  assert.equal(normalizePhoneInput('+92 300-1234567'), '03001234567');
+  assert.equal(normalizePhoneInput('0300 1234 5678 9'), '03001234567');
+  // A number saved before the 11-digit rule may stay; a changed one must pass.
+  assert.equal(changedPhoneProblem('+92 300 1234567', '+92 300 1234567'), null);
+  assert.ok(changedPhoneProblem('+92 300 7654321', '+92 300 1234567'));
+  assert.ok(changedPhoneProblem('0300', undefined));
+  assert.equal(changedPhoneProblem('', undefined), null);
+  assert.ok(changedPhoneProblem('', undefined, { required: true }));
+  assert.equal(emailProblem(''), null);
+  assert.ok(emailProblem('not-an-email'));
+  assert.ok(emailProblem('', { required: true }));
+  assert.ok(textProblem('x'.repeat(301), { max: 300 }));
+  assert.ok(textProblem('', { required: true }));
+  assert.equal(numberProblem('5', { integer: true }), null);
+  for (const value of ['abc', '-1', '2.5', '61']) assert.ok(numberProblem(value, { min: 0, max: 60, integer: true }), value);
+  const { itemNameProblem, plainTextProblem } = require('../src/utils/credentials');
+  for (const name of ['123', '@@@', '<b>x</b>', 'visit www.x.com', 'x', '']) assert.ok(itemNameProblem(name), name);
+  for (const name of ['Website design', 'PS5 (Slim)', 'AC 1.5 ton – service', 'Repair & Support']) assert.equal(itemNameProblem(name), null, name);
+  assert.ok(plainTextProblem('<script>alert(1)</script>'));
+});
+
+test('specialists and customers are refused with a bad phone, name or email before anything is saved', async () => {
+  const call = async (handler, body) => {
+    let status = 200; let payload;
+    const res = { status(code) { status = code; return this; }, json(value) { payload = value; return this; }, end() { return this; } };
+    await handler({ body, params: {}, company: { _id: '000000000000000000000001' } }, res);
+    return { status, message: payload?.message };
+  };
+  const technicians = require('../src/controllers/technicianController');
+  const customers = require('../src/controllers/customerController');
+  for (const [handler, body] of [
+    [technicians.createTechnician, { name: 'Ali Khan', phone: '0300' }],
+    [technicians.createTechnician, { name: 'Ali Khan', phone: '+92 300 1234567' }],
+    [technicians.createTechnician, { name: '123', phone: '03001234567' }],
+    [technicians.createTechnician, { name: 'Ali Khan', email: 'nope' }],
+    [technicians.createTechnician, { name: 'Ali Khan', experienceYears: -2 }],
+    [customers.createCustomer, { name: 'Sara Ahmed', phone: '03001' }],
+    [customers.createCustomer, { name: 'Sara Ahmed', email: 'x@' }],
+    [require('../src/controllers/serviceController').createService, { name: '123', category: 'Digital Service', price: 100 }],
+    [require('../src/controllers/serviceController').createService, { name: 'Website design', category: 'Digital Service', price: -5 }],
+    [require('../src/controllers/serviceController').createService, { name: 'Website design', category: '@@', price: 100 }],
+  ]) {
+    const result = await call(handler, body);
+    assert.equal(result.status, 400, JSON.stringify(body));
+    assert.ok(result.message, JSON.stringify(body));
+  }
+});
+
 test('the browser copies of the rules match the server', () => {
   const body = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
     .replace(/^[\s\S]*?\nconst PASSWORD_MIN/, 'const PASSWORD_MIN')

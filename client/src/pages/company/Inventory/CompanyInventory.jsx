@@ -6,6 +6,7 @@ import { useFeedback } from '../../../hooks/useFeedback';
 import { useWorkspace } from '../../../components/company/workspace';
 import { Alert, EmptyState, Modal, SkeletonRows, Spinner, StatCard, StatusBadge } from '../../../components/ui';
 import { downloadCsv, formatCurrency } from '../../../utils/helpers';
+import { itemNameProblem, numberProblem, firstProblem } from '../../../utils/credentials';
 
 const blank = (category = '') => ({ name: '', sku: '', category, qty: 0, threshold: 5, unitCost: 0, unitPrice: 0, unit: 'Units' });
 const stockStatus = (item) => (Number(item.qty ?? item.quantity) <= 0 ? 'Out of stock' : Number(item.qty ?? item.quantity) <= Number(item.threshold ?? item.reorderLevel) ? 'Low stock' : 'In stock');
@@ -35,9 +36,20 @@ export default function CompanyInventory() {
 
   const save = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setFormError('');
-    const payload = { name: form.name, sku: form.sku || undefined, category: form.category, qty: form.qty, threshold: form.threshold, unitCost: form.unitCost, unitPrice: form.unitPrice, unit: form.unit };
+    const problem = firstProblem(
+      itemNameProblem(form.name || '', { label: 'Item name' }),
+      itemNameProblem(form.category || '', { label: 'Category', max: 60 }),
+      form.sku && !/^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(String(form.sku).trim()) ? 'SKU can only use letters, numbers, dots, dashes and underscores (2 to 40 characters)' : null,
+      numberProblem(form.qty, { label: 'Quantity', min: 0, max: 1000000, integer: true }),
+      numberProblem(form.threshold, { label: 'Low-stock alert', min: 0, max: 1000000, integer: true }),
+      numberProblem(form.unitCost, { label: 'Unit cost (PKR)', min: 0, max: 10000000 }),
+      numberProblem(form.unitPrice, { label: 'Customer price (PKR)', min: 0, max: 10000000 }),
+      itemNameProblem(form.unit || '', { label: 'Unit', required: false, max: 40 }),
+    );
+    if (problem) { setFormError(problem); return; }
+    setSaving(true);
+    const payload = { name: form.name.trim(), sku: form.sku || undefined, category: form.category, qty: form.qty, threshold: form.threshold, unitCost: form.unitCost, unitPrice: form.unitPrice, unit: form.unit };
     try {
       if (editing === 'new') await api.post('/inventory', payload); else await api.put(`/inventory/${editing._id}`, payload);
       toast.success(`${form.name} saved`);
@@ -124,14 +136,14 @@ export default function CompanyInventory() {
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} size="lg" title={editing === 'new' ? 'New item' : `Edit ${form.name}`}
         footer={<><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button><button type="submit" form="inventory-form" className="btn btn-primary" disabled={saving}>{saving ? <><Spinner /> Saving</> : 'Save'}</button></>}>
         <form id="inventory-form" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-          <label className="field sm:col-span-2"><span className="label">Item name</span><input className="input" required value={form.name} onChange={update('name')} /></label>
-          <label className="field"><span className="label">Category</span><input className="input" required list="inventory-categories" value={form.category} onChange={update('category')} /><datalist id="inventory-categories">{categories.map((entry) => <option key={entry} value={entry} />)}</datalist><span className="hint">Matching a service category shows it as an add-on for that service.</span></label>
-          <label className="field"><span className="label">SKU <span className="font-normal text-subtle">(optional)</span></span><input className="input font-mono uppercase" value={form.sku} onChange={update('sku')} placeholder="Auto-generated" /></label>
-          <label className="field"><span className="label">Quantity</span><input className="input" type="number" min="0" required value={form.qty} onChange={update('qty')} /></label>
-          <label className="field"><span className="label">Low-stock alert at</span><input className="input" type="number" min="0" required value={form.threshold} onChange={update('threshold')} /></label>
+          <label className="field sm:col-span-2"><span className="label">Item name</span><input className="input" required minLength={2} maxLength={120} value={form.name} onChange={update('name')} /></label>
+          <label className="field"><span className="label">Category</span><input className="input" required maxLength={60} list="inventory-categories" value={form.category} onChange={update('category')} /><datalist id="inventory-categories">{categories.map((entry) => <option key={entry} value={entry} />)}</datalist><span className="hint">Matching a service category shows it as an add-on for that service.</span></label>
+          <label className="field"><span className="label">SKU <span className="font-normal text-subtle">(optional)</span></span><input className="input font-mono uppercase" maxLength={40} value={form.sku} onChange={update('sku')} placeholder="Auto-generated" /></label>
+          <label className="field"><span className="label">Quantity</span><input className="input" type="number" min="0" max="1000000" step="1" required value={form.qty} onChange={update('qty')} /></label>
+          <label className="field"><span className="label">Low-stock alert at</span><input className="input" type="number" min="0" max="1000000" step="1" required value={form.threshold} onChange={update('threshold')} /></label>
           <label className="field"><span className="label">Unit cost (PKR)</span><input className="input" type="number" min="0" required value={form.unitCost} onChange={update('unitCost')} /></label>
           <label className="field"><span className="label">Customer price (PKR)</span><input className="input" type="number" min="0" required value={form.unitPrice} onChange={update('unitPrice')} /></label>
-          <label className="field"><span className="label">Unit</span><input className="input" value={form.unit} onChange={update('unit')} placeholder="Units, litres, boxes…" /></label>
+          <label className="field"><span className="label">Unit</span><input className="input" maxLength={40} value={form.unit} onChange={update('unit')} placeholder="Units, litres, boxes…" /></label>
           <div className="sm:col-span-2"><Alert>{formError}</Alert></div>
         </form>
       </Modal>

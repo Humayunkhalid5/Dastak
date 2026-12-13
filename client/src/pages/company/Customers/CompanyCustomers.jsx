@@ -5,6 +5,8 @@ import { usePageChrome } from '../../../hooks/usePageChrome';
 import { useFeedback } from '../../../hooks/useFeedback';
 import { Alert, Avatar, EmptyState, Modal, SkeletonRows, Spinner, StatCard, StatusBadge } from '../../../components/ui';
 import { downloadCsv, formatCurrency, formatDate } from '../../../utils/helpers';
+import PhoneField from '../../../components/common/PhoneField';
+import { personNameProblem, changedPhoneProblem, emailProblem, textProblem, firstProblem } from '../../../utils/credentials';
 
 const blank = () => ({ name: '', email: '', phone: '', address: '', status: 'Active' });
 
@@ -27,9 +29,17 @@ export default function CompanyCustomers() {
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const save = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setFormError('');
-    const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, status: form.status };
+    const original = editing === 'new' ? null : editing;
+    const problem = firstProblem(
+      !original || form.name !== original.name ? personNameProblem(form.name, 'Full name') : null,
+      !original || form.email !== original.email ? emailProblem(form.email || '') : null,
+      changedPhoneProblem(form.phone || '', original?.phone),
+      textProblem(form.address || '', { label: 'Address', max: 300 }),
+    );
+    if (problem) { setFormError(problem); return; }
+    setSaving(true);
+    const payload = { name: form.name.trim(), email: (form.email || '').trim(), phone: form.phone, address: form.address, status: form.status };
     try {
       if (editing === 'new') await api.post('/customers', payload); else await api.put(`/customers/${editing._id}`, payload);
       toast.success(`${form.name} saved`);
@@ -91,10 +101,10 @@ export default function CompanyCustomers() {
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add customer' : `Edit ${form.name}`}
         footer={<><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button><button type="submit" form="customer-form" className="btn btn-primary" disabled={saving}>{saving ? <><Spinner /> Saving</> : 'Save'}</button></>}>
         <form id="customer-form" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-          <label className="field sm:col-span-2"><span className="label">Full name</span><input className="input" required value={form.name} onChange={update('name')} /></label>
-          <label className="field"><span className="label">Email</span><input className="input" type="email" value={form.email} onChange={update('email')} /></label>
-          <label className="field"><span className="label">Phone</span><input className="input" type="tel" value={form.phone} onChange={update('phone')} /></label>
-          <label className="field sm:col-span-2"><span className="label">Address</span><input className="input" value={form.address} onChange={update('address')} /></label>
+          <label className="field sm:col-span-2"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} value={form.name} onChange={update('name')} /><span className="hint">Letters and spaces only</span></label>
+          <label className="field"><span className="label">Email <span className="font-normal text-subtle">(optional)</span></span><input className="input" type="email" maxLength={254} value={form.email} onChange={update('email')} placeholder="name@example.com" /></label>
+          <PhoneField key={editing === 'new' ? 'new' : editing?._id} value={form.phone} original={editing === 'new' ? undefined : editing?.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
+          <label className="field sm:col-span-2"><span className="label">Address <span className="font-normal text-subtle">(optional)</span></span><input className="input" maxLength={300} value={form.address} onChange={update('address')} /></label>
           <label className="field"><span className="label">Status</span><select className="select" value={form.status} onChange={update('status')}><option>Active</option><option>Inactive</option></select></label>
           <div className="sm:col-span-2"><Alert>{formError}</Alert></div>
         </form>

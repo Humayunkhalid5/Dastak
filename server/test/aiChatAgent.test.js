@@ -183,6 +183,27 @@ test('without a usable model the away message is sent once', async (t) => {
   assert.equal(fake.calls.length, 0);
 });
 
+test('without a model, a price question is answered from this company\'s catalogue only', async (t) => {
+  if (skip(t)) return;
+  const { processReplyJob } = require('../src/ai/chatAgent');
+  const booking = await chatWith('AC gas refill kitne ka hai?');
+  process.env.AI_ENABLED = 'false';
+  process.env.AI_PROVIDER = 'groq';
+  try {
+    const result = await processReplyJob({ id: 'job-off-1', data: { bookingId: String(booking._id) } });
+    assert.equal(result.sent, 'away');
+    assert.equal(result.answered, 'price');
+  } finally {
+    process.env.AI_ENABLED = 'true';
+    process.env.AI_PROVIDER = 'fake';
+  }
+  const reply = await M.ChatMessage.findOne({ booking: booking._id, 'aiMeta.kind': 'offline_reply' }).lean();
+  assert.ok(reply, 'an offline answer was posted');
+  assert.match(reply.text, /AC Gas Refill: PKR 6,000/);
+  assert.doesNotMatch(reply.text, /Secret AC Deal/, 'never another company\'s items');
+  assert.equal(fake.calls.length, 0);
+});
+
 test('abusive messages pause the conversation without a model call', async (t) => {
   if (skip(t)) return;
   const { processReplyJob } = require('../src/ai/chatAgent');

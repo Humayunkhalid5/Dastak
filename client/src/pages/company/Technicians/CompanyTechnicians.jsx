@@ -5,6 +5,8 @@ import { usePageChrome } from '../../../hooks/usePageChrome';
 import { useFeedback } from '../../../hooks/useFeedback';
 import { useWorkspace } from '../../../components/company/workspace';
 import AvatarUploader from '../../../components/common/AvatarUploader';
+import PhoneField from '../../../components/common/PhoneField';
+import { personNameProblem, changedPhoneProblem, emailProblem, textProblem, numberProblem, firstProblem } from '../../../utils/credentials';
 import { Alert, Avatar, EmptyState, Modal, SkeletonCards, Spinner, StatusBadge, Tabs } from '../../../components/ui';
 
 const STATUSES = ['Available', 'On Job', 'En Route', 'Off Duty'];
@@ -32,13 +34,22 @@ export default function CompanyTechnicians() {
 
   const openForm = (person = null) => { setEditing(person || 'new'); setForm(person ? { ...blank(), ...person, skills: person.skills || [] } : blank()); setFormError(''); setSkill(''); };
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.type === 'number' ? Number(event.target.value) : event.target.value }));
-  const addSkill = () => { const value = skill.trim(); if (value && !form.skills.includes(value)) setForm((current) => ({ ...current, skills: [...current.skills, value] })); setSkill(''); };
+  const addSkill = () => { const value = skill.trim().slice(0, 60); if (value && !form.skills.includes(value) && form.skills.length < 30) setForm((current) => ({ ...current, skills: [...current.skills, value] })); setSkill(''); };
 
   const save = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setFormError('');
-    const payload = { name: form.name, role: form.role, phone: form.phone, email: form.email, experienceYears: form.experienceYears, status: form.status, skills: form.skills, ...(form.avatar?.startsWith('data:') ? { avatar: form.avatar } : {}) };
+    const original = editing === 'new' ? null : editing;
+    const problem = firstProblem(
+      !original || form.name !== original.name ? personNameProblem(form.name, 'Full name') : null,
+      textProblem(form.role || '', { label: 'Role', max: 60 }),
+      changedPhoneProblem(form.phone || '', original?.phone),
+      !original || form.email !== original.email ? emailProblem(form.email) : null,
+      numberProblem(form.experienceYears, { label: 'Experience (years)', min: 0, max: 60, integer: true }),
+    );
+    if (problem) { setFormError(problem); return; }
+    setSaving(true);
+    const payload = { name: form.name.trim(), role: (form.role || '').trim(), phone: form.phone, email: form.email, experienceYears: form.experienceYears, status: form.status, skills: form.skills, ...(form.avatar?.startsWith('data:') ? { avatar: form.avatar } : {}) };
     try {
       if (editing === 'new') await api.post('/technicians', payload); else await api.put(`/technicians/${editing._id}`, payload);
       toast.success(`${form.name} ${editing === 'new' ? 'added' : 'updated'}`);
@@ -111,17 +122,17 @@ export default function CompanyTechnicians() {
         <form id="staff-form" onSubmit={save} className="grid gap-4">
           <AvatarUploader name={form.name} src={form.avatar} size={64} onChange={(avatar) => setForm((current) => ({ ...current, avatar }))} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="field"><span className="label">Full name</span><input className="input" required value={form.name} onChange={update('name')} /></label>
-            <label className="field"><span className="label">Role</span><input className="input" value={form.role} onChange={update('role')} placeholder={`e.g. Senior ${singular.toLowerCase()}`} /></label>
-            <label className="field"><span className="label">Phone</span><input className="input" type="tel" value={form.phone} onChange={update('phone')} /></label>
-            <label className="field"><span className="label">Email</span><input className="input" type="email" value={form.email} onChange={update('email')} /></label>
-            <label className="field"><span className="label">Experience (years)</span><input className="input" type="number" min="0" value={form.experienceYears} onChange={update('experienceYears')} /></label>
+            <label className="field"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} autoComplete="off" value={form.name} onChange={update('name')} /><span className="hint">Letters and spaces only</span></label>
+            <label className="field"><span className="label">Role</span><input className="input" maxLength={60} value={form.role} onChange={update('role')} placeholder={`e.g. Senior ${singular.toLowerCase()}`} /></label>
+            <PhoneField key={editing === 'new' ? 'new' : editing?._id} value={form.phone} original={editing === 'new' ? undefined : editing?.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
+            <label className="field"><span className="label">Email <span className="font-normal text-subtle">(optional)</span></span><input className="input" type="email" maxLength={254} value={form.email} onChange={update('email')} placeholder="name@example.com" /></label>
+            <label className="field"><span className="label">Experience (years)</span><input className="input" type="number" min="0" max="60" step="1" required value={form.experienceYears} onChange={update('experienceYears')} /></label>
             <label className="field"><span className="label">Availability</span><select className="select" value={form.status} onChange={update('status')}>{STATUSES.map((status) => <option key={status}>{status}</option>)}</select></label>
           </div>
           <div className="field">
             <span className="label">Skills <span className="font-normal text-subtle">— used by Smart Dispatch to match jobs</span></span>
             <div className="flex gap-2">
-              <input className="input" value={skill} onChange={(event) => setSkill(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSkill(); } }} placeholder="e.g. Installation, Repair & Support" />
+              <input className="input" maxLength={60} value={skill} onChange={(event) => setSkill(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSkill(); } }} placeholder="e.g. Installation, Repair & Support" />
               <button type="button" className="btn btn-secondary h-11" onClick={addSkill}>Add</button>
             </div>
             {form.skills.length > 0 && <div className="mt-1 flex flex-wrap gap-1.5">{form.skills.map((item) => <button key={item} type="button" className="badge badge-brand" onClick={() => setForm((current) => ({ ...current, skills: current.skills.filter((value) => value !== item) }))}>{item}<span className="material-symbols-outlined">close</span></button>)}</div>}

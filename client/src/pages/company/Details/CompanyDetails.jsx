@@ -8,6 +8,8 @@ import { CompanyCover, CompanyLogo } from '../../../components/customer/CompanyC
 import { Alert, Skeleton, Spinner } from '../../../components/ui';
 import { companyRoute } from '../../../constants';
 import { FULFILLMENT } from '../../../constants/fulfillment';
+import PhoneField from '../../../components/common/PhoneField';
+import { businessNameProblem, changedPhoneProblem, textProblem, numberProblem, firstProblem } from '../../../utils/credentials';
 
 const FIELDS = ['name', 'description', 'phone', 'location', 'city', 'businessCategory', 'logo', 'heroImage'];
 
@@ -54,12 +56,20 @@ export default function CompanyDetails() {
     try { const value = await readImage(file); setForm((current) => ({ ...current, [key]: value })); }
     catch (readError) { toast.error(readError.message); }
   };
-  const addArea = () => { const value = areaInput.trim(); if (value && !areas.includes(value)) setAreas((current) => [...current, value]); setAreaInput(''); };
+  const addArea = () => { const value = areaInput.trim().slice(0, 80); if (value && !areas.includes(value) && areas.length < 50) setAreas((current) => [...current, value]); setAreaInput(''); };
 
   const save = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setError('');
+    const problem = firstProblem(
+      form.name !== (company.name || '') ? businessNameProblem(form.name, 'Company name') : null,
+      textProblem(form.description, { label: 'Description', max: 2000 }),
+      changedPhoneProblem(form.phone || '', company.phone || ''),
+      textProblem(form.location, { label: 'Office location', max: 300 }),
+      numberProblem(fee === '' ? 0 : fee, { label: 'Delivery fee (PKR)', min: 0, max: 100000 }),
+    );
+    if (problem) { setError(problem); return; }
+    setSaving(true);
     try {
       await api.put('/company/settings', { ...form, areas, fulfillmentOptions: ways, deliveryFee: Number(fee || 0) });
       await revalidate(DASHBOARD_KEY);
@@ -97,8 +107,8 @@ export default function CompanyDetails() {
         <section className="card">
           <div className="card-header"><h2 className="card-title">Business details</h2></div>
           <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
-            <label className="field sm:col-span-2"><span className="label">Company name</span><input className="input" required value={form.name} onChange={update('name')} /></label>
-            <label className="field sm:col-span-2"><span className="label">Description</span><textarea className="textarea" rows={4} value={form.description} onChange={update('description')} placeholder="What you do, who you serve, and what makes you reliable." /><span className="hint">Customers search this text in the marketplace.</span></label>
+            <label className="field sm:col-span-2"><span className="label">Company name</span><input className="input" required minLength={2} maxLength={120} value={form.name} onChange={update('name')} /></label>
+            <label className="field sm:col-span-2"><span className="label">Description</span><textarea className="textarea" rows={4} maxLength={2000} value={form.description} onChange={update('description')} placeholder="What you do, who you serve, and what makes you reliable." /><span className="hint">Customers search this text in the marketplace.</span></label>
             <label className="field">
               <span className="label">Business category</span>
               <select className="select" value={form.businessCategory} onChange={(event) => { update('businessCategory')(event); setWays(allowedFor(event.target.value)); }}>
@@ -106,18 +116,18 @@ export default function CompanyDetails() {
               </select>
               <span className="hint">Changes the modules and labels in your workspace.</span>
             </label>
-            <label className="field"><span className="label">Public phone</span><input className="input" type="tel" value={form.phone} onChange={update('phone')} /></label>
+            <PhoneField label="Public phone" value={form.phone} original={company.phone || ''} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
             <label className="field">
               <span className="label">City</span>
               <select className="select" value={form.city} onChange={update('city')}>
                 {(catalogue?.cities || []).map((city) => <option key={`${city.name}-${city.province}`} value={city.name}>{city.name} — {city.province}</option>)}
               </select>
             </label>
-            <label className="field"><span className="label">Office location</span><input className="input" value={form.location} onChange={update('location')} placeholder="Area, city" /></label>
+            <label className="field"><span className="label">Office location</span><input className="input" maxLength={300} value={form.location} onChange={update('location')} placeholder="Area, city" /></label>
             <div className="field sm:col-span-2">
               <span className="label">Areas you serve</span>
               <div className="flex gap-2">
-                <input className="input" value={areaInput} onChange={(event) => setAreaInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addArea(); } }} placeholder="e.g. DHA Phase 5" />
+                <input className="input" maxLength={80} value={areaInput} onChange={(event) => setAreaInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addArea(); } }} placeholder="e.g. DHA Phase 5" />
                 <button type="button" className="btn btn-secondary h-11" onClick={addArea}>Add</button>
               </div>
               {areas.length > 0 && <div className="mt-1 flex flex-wrap gap-1.5">{areas.map((area) => <button key={area} type="button" className="badge badge-brand" onClick={() => setAreas((current) => current.filter((value) => value !== area))}>{area}<span className="material-symbols-outlined">close</span></button>)}</div>}

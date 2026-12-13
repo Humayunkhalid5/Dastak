@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../../services/api';
 import { Alert, Spinner } from '../../../components/ui';
+import { personNameProblem, emailProblem, textProblem, firstProblem } from '../../../utils/credentials';
 
 const topics = ['Sales & demo', 'Company onboarding', 'Booking help', 'Billing', 'Partnership', 'General inquiry'];
 
@@ -18,6 +19,12 @@ function Contact() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    const problem = firstProblem(
+      personNameProblem(form.name, 'Your name'),
+      emailProblem(form.email, { required: true }),
+      textProblem(form.message, { label: 'Message', required: true, min: 10, max: 5000 }),
+    );
+    if (problem) { setState({ sending: false, sent: false, error: problem }); return; }
     setState({ sending: true, sent: false, error: '' });
     try {
       await api.post('/support', { ...form, subject: `${form.topic} — ${form.name}` });
@@ -59,8 +66,8 @@ function Contact() {
         ) : (
           <form onSubmit={handleSubmit} className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="field"><span className="label">Your name</span><input className="input" required autoComplete="name" value={form.name} onChange={update('name')} placeholder="Full name" /></label>
-              <label className="field"><span className="label">Email</span><input className="input" type="email" required autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@company.com" /></label>
+              <label className="field"><span className="label">Your name</span><input className="input" required minLength={2} maxLength={80} autoComplete="name" value={form.name} onChange={update('name')} placeholder="Full name" /></label>
+              <label className="field"><span className="label">Email</span><input className="input" type="email" required maxLength={254} autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@company.com" /></label>
             </div>
             <fieldset className="field">
               <legend className="label mb-1.5">Topic</legend>
@@ -68,7 +75,7 @@ function Contact() {
                 {topics.map((topic) => <button type="button" key={topic} aria-pressed={form.topic === topic} onClick={() => setForm((current) => ({ ...current, topic }))} className="chip">{topic}</button>)}
               </div>
             </fieldset>
-            <label className="field"><span className="label">Message</span><textarea className="textarea min-h-[150px]" required minLength={10} value={form.message} onChange={update('message')} placeholder="How can we help?" /></label>
+            <label className="field"><span className="label">Message</span><textarea className="textarea min-h-[150px]" required minLength={10} maxLength={5000} value={form.message} onChange={update('message')} placeholder="How can we help?" /></label>
             <Alert>{state.error}</Alert>
             <button type="submit" disabled={state.sending} className="btn btn-primary btn-lg w-full sm:w-auto sm:justify-self-end">{state.sending ? <><Spinner /> Sending</> : 'Send message'}</button>
           </form>
