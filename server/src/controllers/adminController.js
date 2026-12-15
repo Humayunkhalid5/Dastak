@@ -240,9 +240,35 @@ exports.listSupport = async (req, res) => res.json({ requests: await SupportRequ
 exports.setSupportStatus = async (req, res) => {
   const status = req.body.status;
   if (!['open', 'resolved'].includes(status)) return res.status(400).json({ message: 'Invalid support status' });
-  const request = await SupportRequest.findByIdAndUpdate(req.params.id, { status, resolution: '' }, { new: true });
+  const request = await SupportRequest.findByIdAndUpdate(req.params.id, { status, resolvedAt: status === 'resolved' ? new Date() : null }, { new: true });
   if (!request) return res.status(404).json({ message: 'Support request not found' });
   return res.json({ request });
+};
+
+/** Email the Super Admin's reply to the person who wrote in, and keep it on the request. */
+exports.replySupport = async (req, res) => {
+  const { sendEmail, escapeHtml, brandEmail } = require('../utils/mailer');
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (message.length < 2 || !/\p{L}{2}/u.test(message)) return res.status(400).json({ message: 'Write a reply first' });
+  if (message.length > 4000) return res.status(400).json({ message: 'Keep the reply under 4,000 characters' });
+  const request = await SupportRequest.findById(req.params.id).populate('createdBy', 'name email');
+  if (!request) return res.status(404).json({ message: 'Support request not found' });
+  const to = normalizeEmail(String(request.contactEmail || request.createdBy?.email || ''));
+  const name = request.contactName || request.createdBy?.name || '';
+  // Email when it is set up; the reply is saved either way so the request can be resolved.
+  let result = { delivered: false, reason: 'This message has no email address' };
+  if (to) try {
+    result = await sendEmail({
+      to,
+      subject: `Re: ${request.subject}`,
+      html: brandEmail(`<p>Hello ${escapeHtml(name.split(' ')[0] || 'there')},</p><p style="line-height:1.7;color:#374C6B;white-space:pre-line">${escapeHtml(message)}</p><p style="margin-top:24px;color:#506480">Dastak Support</p><div style="margin-top:24px;padding:12px 16px;border-left:3px solid #DBE7F2;color:#506480;font-size:13px"><p style="margin:0 0 6px"><b>Your message:</b></p><p style="margin:0;white-space:pre-line">${escapeHtml(request.message.slice(0, 1500))}</p></div>`),
+    });
+  } catch (error) {
+    result = { delivered: false, reason: /535|credential|auth/i.test(String(error.message)) ? 'the email login was refused' : 'the email could not be sent' };
+  }
+  request.replies.push({ message, by: req.user._id, byEmail: req.user.email, to: to || '', delivered: Boolean(result.delivered), sentAt: new Date() });
+  await request.save();
+  return res.json({ request, delivered: Boolean(result.delivered), notice: result.delivered ? '' : `Reply saved, but no email was sent (${result.reason || 'email is not set up'})` });
 };
 
 exports.updateAdminProfile = async (req, res) => {

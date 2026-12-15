@@ -25,23 +25,23 @@ export default function CompanyCustomers() {
   const revenue = customers.reduce((sum, customer) => sum + Number(customer.totalSpent || 0), 0);
   const repeat = customers.filter((customer) => Number(customer.totalBookings || 0) > 1).length;
 
-  const open = (customer = null) => { setEditing(customer || 'new'); setForm(customer ? { ...blank(), ...customer } : blank()); setFormError(''); };
+  const open = (customer) => { setEditing(customer); setForm({ ...blank(), ...customer }); setFormError(''); };
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const save = async (event) => {
     event.preventDefault();
     setFormError('');
-    const original = editing === 'new' ? null : editing;
+    const original = editing;
     const problem = firstProblem(
-      !original || form.name !== original.name ? personNameProblem(form.name, 'Full name') : null,
-      !original || form.email !== original.email ? emailProblem(form.email || '') : null,
-      changedPhoneProblem(form.phone || '', original?.phone),
+      form.name !== original.name ? personNameProblem(form.name, 'Full name') : null,
+      form.email !== original.email ? emailProblem(form.email || '') : null,
+      changedPhoneProblem(form.phone || '', original.phone),
       textProblem(form.address || '', { label: 'Address', max: 300 }),
     );
     if (problem) { setFormError(problem); return; }
     setSaving(true);
     const payload = { name: form.name.trim(), email: (form.email || '').trim(), phone: form.phone, address: form.address, status: form.status };
     try {
-      if (editing === 'new') await api.post('/customers', payload); else await api.put(`/customers/${editing._id}`, payload);
+      await api.put(`/customers/${editing._id}`, payload);
       toast.success(`${form.name} saved`);
       setEditing(null);
     } catch (requestError) { setFormError(requestError.message); }
@@ -62,7 +62,6 @@ export default function CompanyCustomers() {
     onSearch: setSearch,
     actions: <>
       <button type="button" className="btn btn-secondary" onClick={exportCsv}><span className="material-symbols-outlined">download</span>Export</button>
-      <button type="button" className="btn btn-primary" onClick={() => open()}><span className="material-symbols-outlined">person_add</span>Add customer</button>
     </>,
   });
 
@@ -95,15 +94,15 @@ export default function CompanyCustomers() {
               </tbody>
             </table>
           </div>
-        ) : <EmptyState icon="groups" title={q ? 'No matching customers' : 'No customers yet'}>{q ? 'Try a name, email, phone or account number.' : 'Customers are added automatically when they book, or you can add one yourself.'}</EmptyState>}
+        ) : <EmptyState icon="groups" title={q ? 'No matching customers' : 'No customers yet'}>{q ? 'Try a name, email, phone or account number.' : 'Customers are added automatically when they book with you.'}</EmptyState>}
       </section>
 
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add customer' : `Edit ${form.name}`}
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit ${form.name}`}
         footer={<><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button><button type="submit" form="customer-form" className="btn btn-primary" disabled={saving}>{saving ? <><Spinner /> Saving</> : 'Save'}</button></>}>
         <form id="customer-form" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           <label className="field sm:col-span-2"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} value={form.name} onChange={update('name')} /><span className="hint">Letters and spaces only</span></label>
           <label className="field"><span className="label">Email <span className="font-normal text-subtle">(optional)</span></span><input className="input" type="email" maxLength={254} value={form.email} onChange={update('email')} placeholder="name@example.com" /></label>
-          <PhoneField key={editing === 'new' ? 'new' : editing?._id} value={form.phone} original={editing === 'new' ? undefined : editing?.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
+          <PhoneField key={editing?._id} value={form.phone} original={editing?.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />
           <label className="field sm:col-span-2"><span className="label">Address <span className="font-normal text-subtle">(optional)</span></span><input className="input" maxLength={300} value={form.address} onChange={update('address')} /></label>
           <label className="field"><span className="label">Status</span><select className="select" value={form.status} onChange={update('status')}><option>Active</option><option>Inactive</option></select></label>
           <div className="sm:col-span-2"><Alert>{formError}</Alert></div>

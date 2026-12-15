@@ -8,6 +8,7 @@ const AuditEvent = require('../models/AuditEvent');
 const payments = require('../payments/service');
 const { validatePaymentProof } = require('../utils/uploads');
 const { storeUpload } = require('../utils/storage');
+const { normalizeTid, tidProblem, tidUsedElsewhere } = require('../payments/tid');
 
 const bad = (res, status, message) => res.status(status).json({ message });
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -51,10 +52,15 @@ exports.renew = async (req, res) => {
 exports.submitProof = async (req, res) => {
   const booking = await ownBooking(req);
   if (!booking) return bad(res, 404, 'Booking not found');
-  const tid = typeof req.body.tid === 'string' ? req.body.tid.trim() : '';
-  if (tid && !/^[A-Za-z0-9-]{5,40}$/.test(tid)) return bad(res, 400, 'Transaction ID should be 5 to 40 letters or numbers');
+  const tid = typeof req.body.tid === 'string' ? normalizeTid(req.body.tid) : '';
   const screenshot = req.body.screenshot || req.body.screenshotUrl || '';
   if (!tid && !screenshot) return bad(res, 400, 'Add the transaction ID (TID) or a screenshot of the payment');
+  if (tid) {
+    const problem = tidProblem(tid);
+    if (problem) return bad(res, 400, problem);
+    // Do not say which booking: that belongs to someone else.
+    if (await tidUsedElsewhere(tid, booking._id)) return bad(res, 409, 'This TID is already used for another payment. Check you copied it exactly from your bank or wallet app');
+  }
   const screenshotUrl = screenshot ? await storeUpload(validatePaymentProof(screenshot), 'payment-proofs') : null;
   const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
   const result = await payments.submitProof(booking, { tid, screenshotUrl, note });
@@ -90,10 +96,106 @@ exports.transcriptWebhook = async (req, res) => {
   });
 };
 
-/* ---------------------------------------------------------------- Super Admin */
+/* ---------------------------------------------------------------- business approval */
+// The business the customer booked with approves or rejects its own payments.
+// The Super Admin never approves: it gets the receipt (the permanent ledger row).
 
 const queueFields = 'reference customerName customerEmail customerPhone serviceSnapshot pricing raast company paymentStatus createdAt';
+const companyIdOf = (req) => req.company?._id || req.user.company?._id || req.user.company;
 
+/** Payments this business has to check (only its own bookings). */
+exports.companyQueue = async (req, res) => {
+  const company = companyIdOf(req);
+  const [bookings, recent] = await Promise.all([
+    Booking.find({ company, 'raast.state': { $in: ['AWAITING_VERIFICATION', 'NEEDS_MANUAL_REVIEW'] } })
+      .select(queueFields).populate('raast.transcript').sort({ 'raast.submittedAt': 1 }).limit(200).lean(),
+    PaymentLedger.find({ company }).select('-paymentReceivedTranscript').sort({ createdAt: -1 }).limit(50).lean(),
+  ]);
+  for (const booking of bookings) delete booking.raast?.qrPayload;
+  return res.json({ bookings, recent, reviewSeconds: payments.settings().reviewSeconds });
+};
+
+async function audit(req, action, booking, reason) {
+  await AuditEvent.create({ actor: req.user._id, action, targetType: 'Booking', targetId: booking, reason: String(reason || '').slice(0, 500), requestId: req.requestId }).catch(() => null);
+}
+
+/**
+ * The TID checks that need the booking: unused anywhere else, the same as the bank
+ * alert when one arrived, and the same as the TID the customer submitted. The
+ * customer's TID alone is only their claim; without an alert the business must also
+ * confirm it found the money (checked in companyApprove).
+ */
+async function tidCheck(target, tidText) {
+  const usedOn = await tidUsedElsewhere(tidText, target._id);
+  if (usedOn) return `TID ${tidText} is already used for another payment (${usedOn}). Check it, or reject this payment`;
+  const alertTid = target.raast?.transcript ? normalizeTid(target.raast.tid) : '';
+  if (alertTid && tidText !== alertTid) return `The TID does not match the bank alert (${alertTid}). Check it, or reject the payment`;
+  const proofTid = !alertTid ? normalizeTid(target.raast?.proof?.tid) : '';
+  if (proofTid && tidText !== proofTid) return `The TID does not match the one the customer submitted (${proofTid}). Check it in the app; if the customer typed it wrong, ask them to submit the right TID, or reject the payment`;
+  return '';
+}
+
+const companyBooking = (req, select = 'raast') => Booking.findOne({ _id: req.params.bookingId, company: companyIdOf(req) }).select(select).lean();
+
+/** Live check while the business types the TID in the approve dialog. */
+exports.companyTidCheck = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
+  const tidText = normalizeTid(req.query.tid);
+  const problem = tidProblem(tidText);
+  if (problem) return res.json({ ok: false, message: problem });
+  const target = await companyBooking(req);
+  if (!target?.raast?.state) return bad(res, 404, 'Booking not found');
+  const message = await tidCheck(target, tidText);
+  return res.json({ ok: !message, message });
+};
+
+exports.companyApprove = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
+  const { receivedAmount, tid, channel } = req.body || {};
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  // A person approving must enter what they actually saw.
+  const amountText = String(receivedAmount ?? '').trim();
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(amountText) || !(Number(amountText) > 0)) return bad(res, 400, 'Enter the amount received as a number, like 2713.20');
+  const tidText = normalizeTid(tid);
+  const tidError = tidProblem(tidText);
+  if (tidError) return bad(res, 400, tidError);
+  if (note.length > 500) return bad(res, 400, 'Keep the note under 500 characters');
+  // Another business's booking looks the same as no booking.
+  const target = await companyBooking(req);
+  if (!target?.raast?.state) return bad(res, 404, 'Booking not found');
+  if (target.raast.state === 'SERVICE_DELIVERED') return bad(res, 409, 'This booking is already paid');
+  const tidConflict = await tidCheck(target, tidText);
+  if (tidConflict) return bad(res, 409, tidConflict);
+  if (!target.raast.transcript && req.body?.checkedInApp !== true) return bad(res, 400, 'No bank alert has arrived for this payment, so the TID is not verified. Find the payment in the bank or wallet app first, then tick the box to confirm');
+  const amount = Number(amountText);
+  const due = Number(target.raast.payableAmount ?? target.raast.baseAmount ?? 0);
+  const base = Number(target.raast.baseAmount ?? due);
+  if (amount + 0.009 < base) return bad(res, 409, `Rs. ${amount.toFixed(2)} is less than the booking price of Rs. ${base.toFixed(2)}. Reject it, or ask the customer to pay the rest`);
+  if (amount > due * 2 + 1) return bad(res, 409, `Rs. ${amount.toFixed(2)} is far more than the Rs. ${due.toFixed(2)} due. Check the amount`);
+  if (Math.abs(amount - due) > 0.009 && note.length < 5) return bad(res, 400, `The amount differs from the Rs. ${due.toFixed(2)} due. Add a note saying why you are approving it`);
+  const result = await payments.companyApprove(req.params.bookingId, companyIdOf(req), req.user, { receivedAmount: amount, tid: tidText, channel, note });
+  if (!result.ok) {
+    const messages = { not_found: 'Booking not found', bad_amount: 'Enter the amount you received', already_paid: 'This booking is already paid', not_open: 'This booking has no payment to approve', duplicate_tid: 'That TID is already in the ledger for another booking' };
+    return bad(res, result.reason === 'not_found' ? 404 : 409, messages[result.reason] || 'Could not approve this payment');
+  }
+  await audit(req, 'payment.approve', result.booking._id, `${result.entry.entryId} ${result.entry.receivedAmount}${note ? `: ${note}` : ''}`);
+  return res.json({ booking: result.booking, entry: result.entry });
+};
+
+exports.companyReject = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().replace(/\s+/g, ' ') : '';
+  if (reason.length < 10 || !/\p{L}{3}/u.test(reason)) return bad(res, 400, 'Write a clear reason for the customer (at least 10 characters)');
+  if (reason.length > 300) return bad(res, 400, 'Keep the reason under 300 characters');
+  const result = await payments.companyReject(req.params.bookingId, companyIdOf(req), req.user, reason);
+  if (!result.ok) return bad(res, 409, 'This booking has no payment to reject');
+  await audit(req, 'payment.reject', result.booking._id, reason);
+  return res.json({ booking: result.booking });
+};
+
+/* ---------------------------------------------------------------- Super Admin (read-only) */
+
+/** What is waiting at each business, and bank alerts that matched no booking. No approve / reject here. */
 exports.adminQueue = async (req, res) => {
   const [bookings, unmatched, open] = await Promise.all([
     Booking.find({ 'raast.state': { $in: ['AWAITING_VERIFICATION', 'NEEDS_MANUAL_REVIEW'] } })
@@ -105,57 +207,6 @@ exports.adminQueue = async (req, res) => {
   ]);
   for (const booking of bookings) delete booking.raast?.qrPayload;
   return res.json({ bookings, unmatched, open, reviewSeconds: payments.settings().reviewSeconds });
-};
-
-async function audit(req, action, booking, reason) {
-  await AuditEvent.create({ actor: req.user._id, action, targetType: 'Booking', targetId: booking, reason: String(reason || '').slice(0, 500), requestId: req.requestId }).catch(() => null);
-}
-
-exports.adminApprove = async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
-  const { receivedAmount, tid, channel } = req.body || {};
-  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
-  // A person approving must enter what they actually saw in the bank app.
-  const amountText = String(receivedAmount ?? '').trim();
-  if (!/^\d{1,8}(\.\d{1,2})?$/.test(amountText) || !(Number(amountText) > 0)) return bad(res, 400, 'Enter the amount received as a number, like 2713.20');
-  const tidText = String(tid ?? '').trim();
-  if (!tidText) return bad(res, 400, 'Enter the transaction ID (TID) from the bank alert or app');
-  if (!/^[A-Za-z0-9-]{5,40}$/.test(tidText)) return bad(res, 400, 'The TID should be 5 to 40 letters or numbers');
-  if (note.length > 500) return bad(res, 400, 'Keep the note under 500 characters');
-  if (await require('../models/PaymentLedger').exists({ tid: tidText.toUpperCase() })) return bad(res, 409, `TID ${tidText.toUpperCase()} is already recorded for another payment`);
-  const target = await Booking.findById(req.params.bookingId).select('raast').lean();
-  if (!target?.raast?.state) return bad(res, 404, 'Booking not found');
-  if (target.raast.state === 'SERVICE_DELIVERED') return bad(res, 409, 'This booking is already paid');
-  // The customer's TID is only their claim. With a bank alert, the TID must be the
-  // one in the alert; without one, the admin must confirm they found the money in
-  // the account themselves (nothing on our side has checked it).
-  const alertTid = target.raast.transcript ? String(target.raast.tid || '').toUpperCase() : '';
-  if (alertTid && tidText.toUpperCase() !== alertTid) return bad(res, 409, `The TID does not match the bank alert (${alertTid}). Check it, or reject the payment`);
-  if (!target.raast.transcript && req.body?.checkedInApp !== true) return bad(res, 400, 'No bank alert has arrived for this payment, so the TID is not verified. Find the payment in the bank or wallet app first, then tick the box to confirm');
-  const amount = Number(amountText);
-  const due = Number(target.raast.payableAmount ?? target.raast.baseAmount ?? 0);
-  const base = Number(target.raast.baseAmount ?? due);
-  if (amount + 0.009 < base) return bad(res, 409, `Rs. ${amount.toFixed(2)} is less than the booking price of Rs. ${base.toFixed(2)}. Reject it, or ask the customer to pay the rest`);
-  if (amount > due * 2 + 1) return bad(res, 409, `Rs. ${amount.toFixed(2)} is far more than the Rs. ${due.toFixed(2)} due. Check the amount`);
-  if (Math.abs(amount - due) > 0.009 && note.length < 5) return bad(res, 400, `The amount differs from the Rs. ${due.toFixed(2)} due. Add a note saying why you are approving it`);
-  const result = await payments.adminApprove(req.params.bookingId, req.user, { receivedAmount: amount, tid: tidText, channel, note });
-  if (!result.ok) {
-    const messages = { not_found: 'Booking not found', bad_amount: 'Enter the amount you received', already_paid: 'This booking is already paid', not_open: 'This booking has no payment to approve', duplicate_tid: 'That TID is already in the ledger for another booking' };
-    return bad(res, result.reason === 'not_found' ? 404 : 409, messages[result.reason] || 'Could not approve this payment');
-  }
-  await audit(req, 'payment.approve', result.booking._id, `${result.entry.entryId} ${result.entry.receivedAmount}${note ? `: ${note}` : ''}`);
-  return res.json({ booking: result.booking, entry: result.entry });
-};
-
-exports.adminReject = async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.bookingId)) return bad(res, 400, 'Invalid booking id');
-  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().replace(/\s+/g, ' ') : '';
-  if (reason.length < 10 || !/\p{L}{3}/u.test(reason)) return bad(res, 400, 'Write a clear reason for the customer (at least 10 characters)');
-  if (reason.length > 300) return bad(res, 400, 'Keep the reason under 300 characters');
-  const result = await payments.adminReject(req.params.bookingId, req.user, reason);
-  if (!result.ok) return bad(res, 409, 'This booking has no payment to reject');
-  await audit(req, 'payment.reject', result.booking._id, reason);
-  return res.json({ booking: result.booking });
 };
 
 /** Link an unmatched bank alert to a booking (for example a customer who sent a rounded amount). */
@@ -175,7 +226,7 @@ exports.adminAttachTranscript = async (req, res) => {
   booking.raast.channel = transcript.channel;
   booking.raast.senderInfo = transcript.senderInfo;
   booking.raast.state = 'NEEDS_MANUAL_REVIEW';
-  booking.raast.reviewReason = 'Bank alert linked by a Super Admin';
+  booking.raast.reviewReason = 'Bank alert linked by Dastak support. Check it and approve or reject';
   await booking.save();
   try { require('../socket').broadcastPayment(booking, 'payment:needs-manual-review', { linkedBy: req.user.email }); } catch { /* sockets off */ }
   await audit(req, 'payment.attach_alert', booking._id, String(transcript._id));
@@ -189,7 +240,7 @@ exports.adminLedger = async (req, res) => {
     const pattern = new RegExp(escapeRegex(q), 'i');
     filter.$or = [{ bookingReference: pattern }, { tid: pattern }, { customerName: pattern }, { companyName: pattern }, { entryId: pattern }];
   }
-  if (['HUMAN_ADMIN', 'AI_AGENT'].includes(req.query.verifiedBy)) filter.verifiedByType = req.query.verifiedBy;
+  if (['COMPANY', 'HUMAN_ADMIN', 'AI_AGENT'].includes(req.query.verifiedBy)) filter.verifiedByType = req.query.verifiedBy;
   const page = Math.max(1, Math.min(500, Number.parseInt(req.query.page, 10) || 1));
   const limit = 50;
   const [entries, total, totals] = await Promise.all([

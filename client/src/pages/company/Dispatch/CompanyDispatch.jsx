@@ -30,6 +30,7 @@ export default function CompanyDispatch() {
 
   const { data: recData, loading: recLoading, error: recError } = useLiveQuery(selected ? `/bookings/${selected._id}/recommendations` : null, { events: ['booking:updated', 'workspace:updated'], keepPrevious: false });
   const recommendations = recData?.recommendations || [];
+  const detected = recData?.detected;
   const staffLabel = workspace.workforceLabel || 'Staff';
 
   usePageChrome({ title: 'Smart Dispatch', subtitle: `Ranked ${staffLabel.toLowerCase()} for every open job — by skill match, distance, workload and rating.` });
@@ -98,6 +99,13 @@ export default function CompanyDispatch() {
               {recLoading && <span className="flex items-center gap-2 text-[12.5px] text-subtle"><Spinner className="h-3.5 w-3.5" />Scoring</span>}
             </div>
             <Alert>{recError?.message}</Alert>
+            {detected?.needs?.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                <span className="material-symbols-outlined text-[18px] text-brand">psychology</span>
+                {detected.source === 'category' ? 'This job is in' : 'This job needs'}
+                {detected.needs.map((need) => <span key={need} className="badge badge-brand">{need}</span>)}
+              </div>
+            )}
             {recLoading && !recommendations.length ? <div className="grid gap-4">{[0, 1].map((key) => <Skeleton key={key} className="h-48 rounded-2xl" />)}</div> : recommendations.length ? (
               <div className="grid gap-4">
                 {recommendations.map((rec, rank) => (
@@ -107,7 +115,14 @@ export default function CompanyDispatch() {
                         <Avatar name={rec.name} size={46} />
                         <div>
                           <div className="flex items-center gap-2"><p className="text-[15.5px] font-semibold">{rec.name}</p>{rank === 0 && <span className="badge badge-brand"><span className="material-symbols-outlined">workspace_premium</span>Best match</span>}</div>
-                          <p className="text-[12.5px] text-muted">{rec.role} · ★ {Number(rec.rating || 0).toFixed(1)}</p>
+                          <p className="text-[12.5px] text-muted">{rec.role} · ★ {Number(rec.rating || 0).toFixed(1)}{rec.pastJobs ? ` · did this job ${rec.pastJobs}×` : ''}</p>
+                          {(rec.matchedSkills?.length > 0 || rec.fit === 'none') && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {rec.matchedSkills?.map((skill) => <span key={skill} className="badge badge-success"><span className="material-symbols-outlined">check</span>{skill}</span>)}
+                              {rec.missingSkills?.map((skill) => <span key={skill} className="badge badge-neutral">no {skill}</span>)}
+                              {rec.fit === 'none' && !rec.missingSkills?.length && <span className="badge badge-warning">Skills do not fit this job</span>}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">

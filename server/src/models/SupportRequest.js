@@ -11,6 +11,16 @@ const supportRequestSchema = new mongoose.Schema({
   message: { type: String, required: true, trim: true, maxlength: 4000 },
   status: { type: String, enum: ['open', 'resolved'], default: 'open', index: true },
   resolution: { type: String, default: '' },
+  // Replies the Super Admin emailed to the sender (newest last).
+  replies: [{
+    message: { type: String, required: true, maxlength: 4000 },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    byEmail: { type: String, default: '' },
+    to: { type: String, default: '' },
+    delivered: { type: Boolean, default: true },
+    sentAt: { type: Date, default: Date.now },
+  }],
+  resolvedAt: { type: Date, default: null },
 }, { timestamps: true });
 
 module.exports = mongoose.models.SupportRequest || mongoose.model('SupportRequest', supportRequestSchema);

@@ -4,8 +4,6 @@ import api from '../../../services/api';
 import { Alert, Spinner } from '../../../components/ui';
 import { personNameProblem, emailProblem, textProblem, firstProblem } from '../../../utils/credentials';
 
-const topics = ['Sales & demo', 'Company onboarding', 'Booking help', 'Billing', 'Partnership', 'General inquiry'];
-
 const channels = [
   ['mail', 'Email', 'support@dastak.pk', 'mailto:support@dastak.pk'],
   ['call', 'Phone', '+92 42 3578 1234', 'tel:+924235781234'],
@@ -13,7 +11,7 @@ const channels = [
 ];
 
 function Contact() {
-  const [form, setForm] = useState({ name: '', email: '', topic: topics[0], message: '' });
+  const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [state, setState] = useState({ sending: false, sent: false, error: '' });
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
@@ -27,7 +25,7 @@ function Contact() {
     if (problem) { setState({ sending: false, sent: false, error: problem }); return; }
     setState({ sending: true, sent: false, error: '' });
     try {
-      await api.post('/support', { ...form, subject: `${form.topic} — ${form.name}` });
+      await api.post('/support', { ...form, subject: `Message from ${form.name.trim()}` });
       setState({ sending: false, sent: true, error: '' });
     } catch (requestError) {
       setState({ sending: false, sent: false, error: requestError.message });
@@ -59,7 +57,7 @@ function Contact() {
             <h2 className="mt-5 text-xl font-bold">Message sent</h2>
             <p className="mt-2 max-w-sm text-[14px] text-muted">Thanks, {form.name.split(' ')[0]}. We reply to {form.email} within one business day.</p>
             <div className="mt-6 flex gap-2">
-              <button type="button" className="btn btn-secondary" onClick={() => { setForm({ name: '', email: '', topic: topics[0], message: '' }); setState({ sending: false, sent: false, error: '' }); }}>Send another</button>
+              <button type="button" className="btn btn-secondary" onClick={() => { setForm({ name: '', email: '', message: '' }); setState({ sending: false, sent: false, error: '' }); }}>Send another</button>
               <Link to="/" className="btn btn-primary">Back to home</Link>
             </div>
           </div>
@@ -69,12 +67,6 @@ function Contact() {
               <label className="field"><span className="label">Your name</span><input className="input" required minLength={2} maxLength={80} autoComplete="name" value={form.name} onChange={update('name')} placeholder="Full name" /></label>
               <label className="field"><span className="label">Email</span><input className="input" type="email" required maxLength={254} autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@company.com" /></label>
             </div>
-            <fieldset className="field">
-              <legend className="label mb-1.5">Topic</legend>
-              <div className="flex flex-wrap gap-2">
-                {topics.map((topic) => <button type="button" key={topic} aria-pressed={form.topic === topic} onClick={() => setForm((current) => ({ ...current, topic }))} className="chip">{topic}</button>)}
-              </div>
-            </fieldset>
             <label className="field"><span className="label">Message</span><textarea className="textarea min-h-[150px]" required minLength={10} maxLength={5000} value={form.message} onChange={update('message')} placeholder="How can we help?" /></label>
             <Alert>{state.error}</Alert>
             <button type="submit" disabled={state.sending} className="btn btn-primary btn-lg w-full sm:w-auto sm:justify-self-end">{state.sending ? <><Spinner /> Sending</> : 'Send message'}</button>

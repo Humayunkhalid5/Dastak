@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const Customer = require('../models/Customer');
 const Booking = require('../models/Booking');
 const mongoose = require('mongoose');
@@ -52,14 +51,7 @@ exports.getCustomers = async (req, res) => {
   });
 };
 
-exports.createCustomer = async (req, res) => {
-  const data = pick(req.body, ['name', 'email', 'phone', 'address', 'status']);
-  const problem = customerProblem(data);
-  if (problem) return res.status(400).json({ message: problem });
-  cleanCustomer(data);
-  const customer = await Customer.create({ ...data, company: req.company._id, customerId: `CUST-${crypto.randomInt(100000, 999999)}` });
-  return res.status(201).json({ customer });
-};
+// Businesses cannot add customers: a customer joins a business's list only by booking with it.
 
 exports.updateCustomer = async (req, res) => {
   const updates = pick(req.body, ['name', 'email', 'phone', 'address', 'status']);

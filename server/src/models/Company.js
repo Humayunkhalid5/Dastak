@@ -91,6 +91,12 @@ const companySchema = new mongoose.Schema({
       lastSentDay: { type: String, default: '' },
     },
     consentAt: { type: Date, default: null },
+    // AI auto-dispatch: when nobody from the team is available, the AI gives a waiting
+    // job to the technician whose skills fit it best (Smart Dispatch ranking).
+    autoDispatch: {
+      enabled: { type: Boolean, default: true },
+      waitMinutes: { type: Number, default: 10, min: 2, max: 240 },
+    },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   locationCoordinates: {

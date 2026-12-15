@@ -23,13 +23,13 @@ router.get('/bookings', asyncHandler(controller.listBookings));
 router.get('/payments', asyncHandler(controller.listPayments));
 router.get('/support', asyncHandler(controller.listSupport));
 router.patch('/support/:id/status', asyncHandler(controller.setSupportStatus));
+router.post('/support/:id/reply', asyncHandler(controller.replySupport));
 router.put('/settings', asyncHandler(controller.updateAdminProfile));
 
-// Raast payment checks and the permanent payment ledger.
+// Raast payments, read-only: what waits at each business, the receipts ledger,
+// and linking a bank alert that matched no booking. Businesses approve their own payments.
 const raast = require('../controllers/raastPaymentController');
 router.get('/payment-checks', asyncHandler(raast.adminQueue));
-router.post('/payment-checks/:bookingId/approve', asyncHandler(raast.adminApprove));
-router.post('/payment-checks/:bookingId/reject', asyncHandler(raast.adminReject));
 router.post('/payment-transcripts/:id/attach', asyncHandler(raast.adminAttachTranscript));
 router.get('/payment-ledger', asyncHandler(raast.adminLedger));
 const payout = require('../controllers/payoutController');

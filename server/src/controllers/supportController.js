@@ -9,7 +9,8 @@ exports.createSupportRequest = async (req, res) => {
   const message = String(req.body.message || '').trim();
   if (message.length > 5000) return res.status(400).json({ message: 'Keep your message under 5,000 characters' });
   const topic = String(req.body.topic || 'General inquiry').trim().slice(0, 60);
-  const subject = String(req.body.subject || topic).trim().slice(0, 160);
+  // The contact form no longer asks for a topic.
+  const subject = String(req.body.subject || `Message from ${name || 'a visitor'}`).trim().slice(0, 160);
   if (!req.user && (personNameProblem(name) || !email)) return res.status(400).json({ message: 'Enter your name and a valid email address' });
   if (message.length < 10) return res.status(400).json({ message: 'Tell us a little more — at least 10 characters' });
   const request = await SupportRequest.create({ createdBy: req.user?._id || null, contactName: name, contactEmail: email, topic, subject, message });

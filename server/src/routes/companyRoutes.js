@@ -16,6 +16,12 @@ router.get('/company/payouts', protect, requireApprovedCompany, requireTeamRole(
 router.put('/company/payout-account', protect, requireApprovedCompany, requireTeamRole('owner'), asyncHandler(payout.updatePayoutAccount));
 router.get('/company/billing/invoices', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(billing.companyList));
 router.get('/company/billing/invoices/:id/pdf', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(billing.companyPdf));
+// Raast payments for this business's own bookings: it approves or rejects them.
+const raastPayments = require('../controllers/raastPaymentController');
+router.get('/company/payment-checks', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(raastPayments.companyQueue));
+router.get('/company/payment-checks/:bookingId/tid-check', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(raastPayments.companyTidCheck));
+router.post('/company/payment-checks/:bookingId/approve', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(raastPayments.companyApprove));
+router.post('/company/payment-checks/:bookingId/reject', protect, requireApprovedCompany, requireTeamRole('owner', 'manager'), asyncHandler(raastPayments.companyReject));
 router.get('/companies/:id', asyncHandler(controller.getCompany));
 
 // Custom offers: a special option and price for one customer, made from the chat.

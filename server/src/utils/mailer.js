@@ -11,11 +11,37 @@ function brandEmail(inner) {
 /** Escape user-supplied text (business names, notes) before it goes into an email's HTML. */
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
+// Gmail (or any SMTP) when SMTP_USER and SMTP_PASS are set; otherwise Resend when
+// RESEND_API_KEY is set; otherwise the email is only logged.
+let smtpTransport = null;
+function smtp() {
+  const user = String(process.env.SMTP_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || '').replace(/\s+/g, ''); // Gmail shows app passwords in groups of 4
+  if (!user || !pass) return null;
+  if (!smtpTransport) {
+    let nodemailer;
+    try { nodemailer = require('nodemailer'); } catch { throw new Error('SMTP is set in .env but the nodemailer package is missing. Run "npm install" in the server folder'); }
+    smtpTransport = nodemailer.createTransport({
+      host: String(process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
+      port: Number(process.env.SMTP_PORT) || 465,
+      secure: (Number(process.env.SMTP_PORT) || 465) === 465,
+      auth: { user, pass },
+    });
+  }
+  return { transport: smtpTransport, user };
+}
+
 async function sendEmail({ to, subject, html }) {
+  const mail = smtp();
+  if (mail) {
+    const from = String(process.env.EMAIL_FROM || '').trim() || `Dastak <${mail.user}>`;
+    await mail.transport.sendMail({ from, to, subject, html });
+    return { delivered: true, provider: 'smtp' };
+  }
   const apiKey = String(process.env.RESEND_API_KEY || '').trim();
   if (!apiKey) {
     console.log(`[email preview] to=${to} subject=${subject}`);
-    return { delivered: false, reason: 'RESEND_API_KEY is not configured' };
+    return { delivered: false, reason: 'Email is not configured (set SMTP_USER and SMTP_PASS, or RESEND_API_KEY)' };
   }
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',

@@ -2,14 +2,14 @@ const Booking = require('../models/Booking');
 const Technician = require('../models/Technician');
 const { coordsForLocation, offsetCoords, calculateDistanceKm } = require('../utils/geo');
 const ml = require('../ml');
-const { rankTechniciansForBooking, scoreTechnician } = require('../services/dispatchEngine');
+const { rankForBooking, scoreTechnician } = require('../services/dispatchEngine');
 const { broadcastBooking } = require('../socket');
 const { fulfillmentOf } = require('../config/fulfillment');
 
 exports.getRecommendations = async (req, res) => {
   const bookingId = req.params.id;
-  const recommendations = await rankTechniciansForBooking(bookingId, req.company._id);
-  return res.json({ recommendations });
+  const { detected, recommendations } = await rankForBooking(bookingId, req.company._id);
+  return res.json({ detected, recommendations });
 };
 
 exports.assignTechnician = async (req, res) => {
@@ -29,15 +29,25 @@ exports.assignTechnician = async (req, res) => {
     return res.status(409).json({ message: 'Selected technician is Off Duty' });
   }
 
+  const populated = await performAssignment(booking, technician, { companyId: req.company._id, byRole: 'company', explanation: req.body.explanation, etaMinutes: req.body.etaMinutes, vehicleLabel: req.body.vehicleLabel });
+  return res.json({ booking: populated });
+};
+
+/**
+ * Give the booking to the technician: Smart Dispatch labels, technician status,
+ * live tracking and the status history. Used by the company (assign button) and by
+ * the AI auto-dispatch when nobody from the company is available.
+ */
+async function performAssignment(booking, technician, { companyId, byRole = 'company', explanation = '', etaMinutes: etaInput, vehicleLabel } = {}) {
   // 6.3 labels: how Smart Dispatch scored this pick, recorded before the job starts.
-  const activeJobs = await Booking.countDocuments({ company: req.company._id, technician: technician._id, status: { $in: ['Assigned', 'En Route', 'Arrived', 'In Progress'] }, _id: { $ne: booking._id } });
+  const activeJobs = await Booking.countDocuments({ company: companyId, technician: technician._id, status: { $in: ['Assigned', 'En Route', 'Arrived', 'In Progress'] }, _id: { $ne: booking._id } });
   const scored = scoreTechnician(technician.toObject(), booking, activeJobs);
   booking.set('outcome.dispatchFeatures', { ...scored.breakdown, heuristicScore: scored.overallScore });
   if (scored.learnedScore != null) booking.set('outcome.dispatchLearnedScore', scored.learnedScore);
 
   // Update old technician status if reassigned
   if (booking.technician && String(booking.technician) !== String(technician._id)) {
-    await Technician.updateOne({ _id: booking.technician, company: req.company._id }, { status: 'Available' });
+    await Technician.updateOne({ _id: booking.technician, company: companyId }, { status: 'Available' });
   }
 
   technician.status = 'On Job';
@@ -46,13 +56,13 @@ exports.assignTechnician = async (req, res) => {
   booking.technician = technician._id;
   booking.status = 'Assigned';
   if (!fulfillmentOf(booking.fulfillment?.type).tracking) {
-    booking.statusHistory.push({ status: 'Assigned', at: new Date(), byRole: 'company', note: `${technician.name} will handle this` });
+    booking.statusHistory.push({ status: 'Assigned', at: new Date(), byRole, note: `${technician.name} will handle this` });
     await booking.save();
     const populated = await booking.populate('technician', 'name status phone avatar rating skills');
     broadcastBooking(populated, 'booking:updated');
-    return res.json({ booking: populated });
+    return populated;
   }
-  const etaMinutes = Math.min(Math.max(Number(req.body.etaMinutes || 30), 5), 240);
+  const etaMinutes = Math.min(Math.max(Number(etaInput || 30), 5), 240);
   const saved = booking.tracking?.destination;
   const destination = Number.isFinite(Number(saved?.lat)) && Number.isFinite(Number(saved?.lng))
     ? { lat: Number(saved.lat), lng: Number(saved.lng), label: saved.label || booking.location }
@@ -64,7 +74,7 @@ exports.assignTechnician = async (req, res) => {
     lng: booking.tracking?.lng || dispatchPoint.lng,
     destination,
     etaMinutes,
-    vehicleLabel: req.body.vehicleLabel || booking.tracking?.vehicleLabel || 'Dastak Service Vehicle',
+    vehicleLabel: vehicleLabel || booking.tracking?.vehicleLabel || 'Dastak Service Vehicle',
     updatedAt: new Date(),
   };
   // Phase 6 labels: distance, the learned ETA in shadow mode, expected duration
@@ -77,12 +87,14 @@ exports.assignTechnician = async (req, res) => {
   booking.set('outcome.distanceKm', distanceKm);
   if (predicted.shadow != null) { booking.set('outcome.etaShadowMin', predicted.shadow); booking.set('outcome.etaModel', predicted.model); }
   booking.set('outcome.durationPredictedMin', ml.durationFor({ company: booking.company, service: booking.serviceSnapshot?.name, technician: technician._id, plannedMin: service?.durationMinutes }).minutes);
-  booking.set('outcome.fromRecommendation', Boolean(req.body.explanation));
-  const note = req.body.explanation || `Smart Dispatched to ${technician.name}`;
-  booking.statusHistory.push({ status: 'Assigned', at: new Date(), byRole: 'company', note });
+  booking.set('outcome.fromRecommendation', Boolean(explanation));
+  const note = explanation || `Smart Dispatched to ${technician.name}`;
+  booking.statusHistory.push({ status: 'Assigned', at: new Date(), byRole, note });
   await booking.save();
 
   const populatedBooking = await booking.populate('technician', 'name status phone avatar rating skills');
   broadcastBooking(populatedBooking, 'booking:updated');
-  return res.json({ booking: populatedBooking });
-};
+  return populatedBooking;
+}
+
+exports.performAssignment = performAssignment;

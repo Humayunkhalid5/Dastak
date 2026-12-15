@@ -14,6 +14,17 @@ process.env.MERCHANT_IBAN = ''; // the test QR, whatever the local server/.env h
 
 const raast = require('../src/payments/raast');
 
+test('TID rules: empty, made-up and reused-looking TIDs are refused', () => {
+  const { tidProblem, normalizeTid } = require('../src/payments/tid');
+  for (const fake of ['', 'x', 'abcde', 'hello world', '------', '111111', '123456', '987654', '<script>', 'AB--1234', 'A'.repeat(36)]) {
+    assert.ok(tidProblem(fake), `${JSON.stringify(fake)} should be refused`);
+  }
+  for (const real of ['31234567890', '984726152', '7788990011', 'ABC12345', 'FT24350ABCD1', 'TID-2024-0012']) {
+    assert.equal(tidProblem(real), '', `${real} should be accepted`);
+  }
+  assert.equal(normalizeTid(' ft 2435 0abcd1 '), 'FT24350ABCD1');
+});
+
 test('CRC16 matches the EMVCo check value and the dynamic QR carries the amount', () => {
   assert.equal(raast.crc16('123456789'), '29B1'); // CRC-16/CCITT-FALSE reference value
   const staticQr = raast.demoStaticPayload({ MERCHANT_RAAST_ID: '03001234567', MERCHANT_ACCOUNT_TITLE: 'Test' });
@@ -173,6 +184,7 @@ test('webhook: secret required; bank alert with no admin online -> AI approves, 
       const booking = await M.Booking.findById(fx.firstBooking);
       assert.equal(booking.paymentStatus, 'paid');
       assert.equal(booking.raast.verifiedByType, 'AI_AGENT');
+      assert.deepEqual(booking.statusHistory.map((h) => h.status), ['Pending'], 'payment does not add a second "Requested" row');
       const entry = await M.PaymentLedger.findOne({ booking: booking._id }).lean();
       assert.equal(entry.tid, '984726152');
       assert.equal(entry.receivedAmount, fx.firstAmount);
@@ -222,41 +234,72 @@ test('AI verifier refuses a reused TID, a wrong amount and proof without a bank 
     assert.equal(proof.body.payment.state, 'NEEDS_MANUAL_REVIEW');
     const bad = await call(base, fx.customer, 'POST', `/bookings/${proofOnly.booking._id}/submit-proof`, { tid: '<script>' });
     assert.equal(bad.status, 400);
+    const madeUp = await call(base, fx.customer, 'POST', `/bookings/${proofOnly.booking._id}/submit-proof`, { tid: 'hello world' });
+    assert.equal(madeUp.status, 400);
+    // A TID already in the ledger for another booking cannot be claimed again.
+    const reusedProof = await call(base, fx.customer, 'POST', `/bookings/${proofOnly.booking._id}/submit-proof`, { tid: '984726152' });
+    assert.equal(reusedProof.status, 409);
+    assert.match(reusedProof.body.message, /already used/);
     fx.proofOnly = proofOnly.booking._id;
     assert.equal(payments.paymentBlocks(await M.Booking.findById(fx.proofOnly)) !== null, true);
   });
 });
 
-test('admin online: the person is asked first; timeout hands it to the AI verifier', async (t) => {
+test('business online: the business is asked first; timeout hands it to the AI verifier', async (t) => {
   if (skip(t)) return;
-  const socket = require('../src/socket');
+  const presence = require('../src/realtime/presence');
   const payments = require('../src/payments/service');
-  const original = socket.adminOnlineCount;
-  socket.adminOnlineCount = () => 1;
+  const original = presence.onlineCount;
+  presence.onlineCount = async (companyId) => (String(companyId) === String(fx.company._id) ? 1 : 0);
   try {
     await withServer(async (base) => {
       const created = (await book(base, fx.customer)).body;
       const sms = `PKR ${created.payment.payableAmount.toFixed(2)} credited to your account via Raast from Bilal. Ref No 7788990011.`;
       const result = await call(base, null, 'POST', '/webhooks/payment-transcript', { rawTranscript: sms }, { 'X-Webhook-Secret': 'test-webhook-secret-123' });
       assert.equal(result.body.state, 'AWAITING_VERIFICATION');
-      assert.equal(result.body.decision.waitingFor, 'HUMAN_ADMIN');
+      assert.equal(result.body.decision.waitingFor, 'COMPANY');
+      assert.ok(await M.Notification.exists({ recipientCompany: fx.company._id, title: 'Payment to check' }));
       assert.equal(await payments.escalateOverdue(new Date()), 0, 'not overdue yet');
       assert.equal(await payments.escalateOverdue(new Date(Date.now() + 121_000)), 1);
       const booking = await M.Booking.findById(created.booking._id);
       assert.equal(booking.raast.state, 'SERVICE_DELIVERED');
       assert.equal(booking.raast.verifiedByType, 'AI_AGENT');
     });
-  } finally { socket.adminOnlineCount = original; }
+  } finally { presence.onlineCount = original; }
 });
 
-test('Super Admin approves and rejects; ledger search and filters', async (t) => {
+test('the booked business approves and rejects; the Super Admin only sees receipts', async (t) => {
   if (skip(t)) return;
   await withServer(async (base) => {
-    const queue = await call(base, fx.admin, 'GET', '/admin/payment-checks');
+    // The Super Admin sees what waits (read-only) and cannot approve or reject any more.
+    const adminQueue = await call(base, fx.admin, 'GET', '/admin/payment-checks');
+    assert.equal(adminQueue.status, 200);
+    assert.ok(adminQueue.body.bookings.some((b) => String(b._id) === String(fx.proofOnly)));
+    assert.equal(adminQueue.body.unmatched.length, 1);
+    const adminTry = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: 1, tid: 'ABC12345' });
+    assert.equal(adminTry.status, 404);
+    const adminReject = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/reject`, { reason: 'No money arrived for this amount' });
+    assert.equal(adminReject.status, 404);
+
+    // Another business never sees or approves this booking's payment.
+    const otherOwner = await M.User.create({ name: 'Other', email: 'other@raast.test', password: 'x'.repeat(20), role: 'company' });
+    const other = await M.Company.create({ owner: otherOwner._id, name: 'Other Co', slug: 'other-co', email: 'o@raast.test', city: 'Lahore', approvalStatus: 'approved' });
+    otherOwner.company = other._id; await otherOwner.save();
+    const otherQueue = await call(base, otherOwner, 'GET', '/company/payment-checks');
+    assert.equal(otherQueue.status, 200);
+    assert.equal(otherQueue.body.bookings.length, 0);
+    const otherTry = await call(base, otherOwner, 'POST', `/company/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: 5000, tid: 'ABC12345', checkedInApp: true });
+    assert.equal(otherTry.status, 404);
+    const customerTryQueue = await call(base, fx.customer, 'GET', '/company/payment-checks');
+    assert.equal(customerTryQueue.status, 403);
+
+    const queue = await call(base, fx.owner, 'GET', '/company/payment-checks');
     assert.equal(queue.status, 200);
-    assert.ok(queue.body.bookings.some((b) => String(b._id) === String(fx.proofOnly)));
-    assert.equal(queue.body.unmatched.length, 1);
     const target = queue.body.bookings.find((b) => String(b._id) === String(fx.proofOnly));
+    assert.ok(target);
+    const live = await call(base, fx.owner, 'GET', `/company/payment-checks/${fx.proofOnly}/tid-check?tid=984726152`);
+    assert.equal(live.body.ok, false);
+    assert.match(live.body.message, /already used/);
     const due = target.raast.payableAmount;
     // Every approval needs the amount actually seen and a valid TID.
     for (const [body, pattern] of [
@@ -264,26 +307,32 @@ test('Super Admin approves and rejects; ledger search and filters', async (t) =>
       [{ receivedAmount: 'abc', tid: 'ABC12345' }, /amount/i],
       [{ receivedAmount: due }, /TID/],
       [{ receivedAmount: due, tid: 'x' }, /TID/],
+      [{ receivedAmount: due, tid: 'abcdefgh', checkedInApp: true }, /TID/],
+      [{ receivedAmount: due, tid: '111111', checkedInApp: true }, /real TID/],
+      // Used on another payment, or not the TID the customer submitted.
+      [{ receivedAmount: due, tid: '984726152', checkedInApp: true }, /already used/],
+      [{ receivedAmount: due, tid: 'XYZ98765', checkedInApp: true }, /customer submitted/],
       // No bank alert: the customer's TID is unverified, so the admin must confirm they checked the app.
       [{ receivedAmount: due, tid: 'ABC12345', note: 'Looks fine' }, /not verified/i],
       [{ receivedAmount: 1, tid: 'ABC12345', checkedInApp: true }, /less than/i],
       [{ receivedAmount: due + 5, tid: 'ABC12345', checkedInApp: true }, /note/i],
     ]) {
-      const refused = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, body);
+      const refused = await call(base, fx.owner, 'POST', `/company/payment-checks/${fx.proofOnly}/approve`, body);
       assert.ok([400, 409].includes(refused.status), JSON.stringify(body));
       assert.match(refused.body.message, pattern);
     }
-    const approved = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC12345', note: 'Checked in the bank app', checkedInApp: true });
+    const approved = await call(base, fx.owner, 'POST', `/company/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC12345', note: 'Checked in the bank app', checkedInApp: true });
     assert.equal(approved.status, 200, JSON.stringify(approved.body));
-    assert.equal(approved.body.entry.verifiedBy, 'HUMAN_ADMIN (admin@raast.test)');
+    assert.equal(approved.body.entry.verifiedBy, 'COMPANY (Raast Plumbing · owner@raast.test)');
+    assert.equal(approved.body.entry.verifiedByType, 'COMPANY');
     assert.equal(approved.body.entry.tid, 'ABC12345');
-    const twice = await call(base, fx.admin, 'POST', `/admin/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC99999' });
+    const twice = await call(base, fx.owner, 'POST', `/company/payment-checks/${fx.proofOnly}/approve`, { receivedAmount: due, tid: 'ABC99999' });
     assert.equal(twice.status, 409);
 
     const toReject = (await book(base, fx.customer)).body.booking._id;
-    const vague = await call(base, fx.admin, 'POST', `/admin/payment-checks/${toReject}/reject`, { reason: 'no' });
+    const vague = await call(base, fx.owner, 'POST', `/company/payment-checks/${toReject}/reject`, { reason: 'no' });
     assert.equal(vague.status, 400);
-    const rejected = await call(base, fx.admin, 'POST', `/admin/payment-checks/${toReject}/reject`, { reason: 'No money arrived for this amount' });
+    const rejected = await call(base, fx.owner, 'POST', `/company/payment-checks/${toReject}/reject`, { reason: 'No money arrived for this amount' });
     assert.equal(rejected.status, 200);
     const renewed = await call(base, fx.customer, 'POST', `/bookings/${toReject}/payment/renew`);
     assert.equal(renewed.status, 200);
@@ -292,8 +341,10 @@ test('Super Admin approves and rejects; ledger search and filters', async (t) =>
     const all = await call(base, fx.admin, 'GET', '/admin/payment-ledger');
     assert.equal(all.body.total, 3);
     assert.equal(all.body.entries[0].paymentReceivedTranscript, undefined, 'list omits the transcript');
-    const humans = await call(base, fx.admin, 'GET', '/admin/payment-ledger?verifiedBy=HUMAN_ADMIN');
-    assert.equal(humans.body.total, 1);
+    // The receipt reaches the Super Admin's ledger.
+    const byBusiness = await call(base, fx.admin, 'GET', '/admin/payment-ledger?verifiedBy=COMPANY');
+    assert.equal(byBusiness.body.total, 1);
+    assert.equal(byBusiness.body.entries[0].companyName, 'Raast Plumbing');
     const byTid = await call(base, fx.admin, 'GET', '/admin/payment-ledger?q=984726152');
     assert.equal(byTid.body.total, 1);
     const one = await call(base, fx.admin, 'GET', `/admin/payment-ledger/${byTid.body.entries[0]._id}`);

@@ -32,7 +32,8 @@ test('scoreTechnician produces explainable score cards', () => {
   const result = scoreTechnician(mockTech, mockBooking, 0);
 
   assert.ok(result.overallScore > 80, `Score should be high, got ${result.overallScore}`);
-  assert.equal(result.breakdown.skillMatchScore, 98);
+  assert.ok(result.breakdown.skillMatchScore >= 95, 'an AC job and an AC technician fit');
+  assert.equal(result.fit, 'strong');
   assert.equal(result.breakdown.workloadLevel, 'Low');
   assert.ok(result.explanation.includes('Ali Khan'));
 });

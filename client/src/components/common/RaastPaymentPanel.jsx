@@ -5,6 +5,19 @@ import { useLiveEvent } from '../../hooks/useRealtime';
 import { useFeedback } from '../../hooks/useFeedback';
 import { Alert, Spinner } from '../ui';
 
+// Same rules as server/src/payments/tid.js (keep the two in step).
+const normalizeTid = (value) => String(value ?? '').trim().replace(/\s+/g, '').toUpperCase();
+function tidProblem(value) {
+  const tid = normalizeTid(value);
+  if (tid.length < 6 || tid.length > 35) return 'A transaction ID (TID) is 6 to 35 characters long. Copy it from your bank or wallet app.';
+  if (!/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(tid)) return 'A TID can only have letters, numbers and single dashes.';
+  if (tid.replace(/\D/g, '').length < 4) return 'A TID has at least 4 numbers in it. Copy it exactly from your bank or wallet app.';
+  const plain = tid.replace(/-/g, '');
+  const sequence = /^\d{3,}$/.test(plain) && new Set([...plain].slice(1).map((ch, i) => (Number(ch) - Number(plain[i]) + 10) % 10)).size === 1 && [1, 9].includes((Number(plain[1]) - Number(plain[0]) + 10) % 10);
+  if (/^(.)\1+$/.test(plain) || sequence) return 'This does not look like a real TID. Copy it exactly from your bank or wallet app.';
+  return '';
+}
+
 const pkr = (value) => `Rs. ${Number(value || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function useCountdown(until) {
@@ -78,11 +91,12 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
   const submit = async (event) => {
     event.preventDefault();
     setError('');
-    if (!tid.trim() && !screenshot) { setError('Add the transaction ID (TID) or a screenshot of the payment.'); return; }
-    if (tid.trim() && !/^[A-Za-z0-9-]{5,40}$/.test(tid.trim())) { setError('Transaction ID should be 5 to 40 letters or numbers'); return; }
+    const cleanTid = normalizeTid(tid);
+    if (!cleanTid && !screenshot) { setError('Add the transaction ID (TID) or a screenshot of the payment.'); return; }
+    if (cleanTid && tidProblem(cleanTid)) { setError(tidProblem(cleanTid)); return; }
     setBusy('proof');
     try {
-      await api.post(`/bookings/${bookingId}/submit-proof`, { tid: tid.trim() || undefined, screenshot: screenshot?.data || undefined });
+      await api.post(`/bookings/${bookingId}/submit-proof`, { tid: cleanTid || undefined, screenshot: screenshot?.data || undefined });
       toast.success('Thanks. We are checking your payment now.');
       setTid(''); setScreenshot(null);
       refresh();
@@ -114,7 +128,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-success-soft text-success-fg"><span className="material-symbols-outlined">verified</span></span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Payment confirmed</p>
-          <p className="text-[12.5px] text-muted">{pkr(payment.payableAmount)} received{payment.verifiedByType === 'HUMAN_ADMIN' ? ', checked by the Dastak team' : ', checked automatically'}.</p>
+          <p className="text-[12.5px] text-muted">{pkr(payment.payableAmount)} received{payment.verifiedByType === 'AI_AGENT' ? ', checked automatically' : ', checked by the business you booked'}.</p>
         </div>
       </section>
     );
@@ -126,7 +140,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-info-soft text-info-fg"><Spinner /></span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Checking your payment</p>
-          <p className="text-[12.5px] text-muted">{state === 'NEEDS_MANUAL_REVIEW' ? 'A person from the Dastak team is checking it. This usually takes a few minutes.' : 'We are matching your transfer of '}{state === 'AWAITING_VERIFICATION' && <b>{pkr(payment.payableAmount)}</b>}{state === 'AWAITING_VERIFICATION' ? ' with the bank alert.' : ''}</p>
+          <p className="text-[12.5px] text-muted">{state === 'NEEDS_MANUAL_REVIEW' ? 'The business you booked is checking it. This usually takes a few minutes.' : 'We are matching your transfer of '}{state === 'AWAITING_VERIFICATION' && <b>{pkr(payment.payableAmount)}</b>}{state === 'AWAITING_VERIFICATION' ? ' with the bank alert.' : ''}</p>
         </div>
         <span className="badge badge-info">Live</span>
       </section>
@@ -140,7 +154,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning-fg"><span className="material-symbols-outlined">{state === 'EXPIRED' ? 'timer_off' : 'block'}</span></span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{state === 'EXPIRED' ? 'The payment time ran out' : 'Payment not confirmed'}</p>
-            <p className="text-[12.5px] text-muted">{state === 'EXPIRED' ? 'Get a new payment code to keep this booking. Already paid? Get a new code and add your TID below it.' : payment.rejectedReason || 'The Dastak team could not confirm this payment.'}</p>
+            <p className="text-[12.5px] text-muted">{state === 'EXPIRED' ? 'Get a new payment code to keep this booking. Already paid? Get a new code and add your TID below it.' : payment.rejectedReason || 'The business could not confirm this payment.'}</p>
           </div>
         </div>
         <Alert>{error}</Alert>
@@ -183,7 +197,7 @@ function RaastPaymentPanel({ bookingId, compact = false }) {
       <form onSubmit={submit} className="grid gap-3 border-t border-line bg-sunken/40 p-5">
         <p className="text-[13px] font-semibold">Already paid? Help us find it faster</p>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <input className="input" value={tid} onChange={(event) => setTid(event.target.value)} placeholder="Transaction ID (TID) from your bank app" maxLength={40} aria-label="Transaction ID" />
+          <input className="input" value={tid} onChange={(event) => { setTid(event.target.value.replace(/[^A-Za-z0-9\s-]/g, '').toUpperCase()); setError(''); }} placeholder="Transaction ID (TID) from your bank app" maxLength={40} aria-label="Transaction ID" />
           <button type="button" className="btn btn-secondary" onClick={() => fileInput.current?.click()}><span className="material-symbols-outlined">image</span>{screenshot ? 'Change screenshot' : 'Add screenshot'}</button>
           <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => pick(event.target.files?.[0])} />
         </div>

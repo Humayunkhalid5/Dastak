@@ -36,6 +36,7 @@ function navigation(workspace, modules) {
     ]],
     ['Insights', [
       modules.analytics && ['monitoring', 'Analytics', ROUTES.companyAnalytics, [DASHBOARD_KEY]],
+      ['fact_check', 'Payments', ROUTES.companyPayments, ['/company/payment-checks']],
       ['account_balance_wallet', 'Payouts', ROUTES.companyPayouts, ['/company/payouts']],
     ]],
     ['Workspace', [

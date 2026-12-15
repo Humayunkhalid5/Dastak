@@ -80,7 +80,7 @@ const bookingSchema = new mongoose.Schema({
     tid: String,
     channel: String,
     senderInfo: String,
-    verifiedByType: { type: String, enum: ['HUMAN_ADMIN', 'AI_AGENT'], default: undefined },
+    verifiedByType: { type: String, enum: ['COMPANY', 'HUMAN_ADMIN', 'AI_AGENT'], default: undefined },
     verifiedById: String,
     aiConfidence: Number,
     aiReasoning: String,
@@ -94,6 +94,14 @@ const bookingSchema = new mongoose.Schema({
   cancelledBy: { type: String, enum: ['customer', 'company', 'super-admin', 'system', ''], default: '' },
   // What the customer described when booking (visible to the company).
   notes: { type: String, default: '', maxlength: 2000 },
+  // What the AI auto-dispatch did with this booking (only once per booking).
+  aiDispatch: {
+    at: { type: Date, default: undefined },
+    outcome: { type: String, enum: ['assigned', 'accepted', 'no_match'], default: undefined },
+    technician: { type: mongoose.Schema.Types.ObjectId, ref: 'Technician', default: undefined },
+    detected: { type: [String], default: undefined },
+    reason: { type: String, default: undefined },
+  },
   idempotencyKey: { type: String },
   tracking: {
     lat: Number,

@@ -27,7 +27,7 @@ const ledgerSchema = new mongoose.Schema({
   paymentReceivedTranscript: { type: String, default: '' },
   userProofUrl: { type: String, default: null },
   userProofTid: { type: String, default: null },
-  verifiedByType: { type: String, enum: ['HUMAN_ADMIN', 'AI_AGENT'], required: true, index: true },
+  verifiedByType: { type: String, enum: ['COMPANY', 'HUMAN_ADMIN', 'AI_AGENT'], required: true, index: true },
   verifiedBy: { type: String, required: true },
   aiConfidenceScore: { type: Number, default: null },
   aiReasoning: { type: String, default: null },

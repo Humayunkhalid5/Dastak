@@ -39,6 +39,7 @@ const settingsSchema = z.object({
   handoffTopics: z.array(shortText(60)).max(30),
   answerWhilePending: z.boolean(),
   digest: z.object({ enabled: z.boolean(), email: z.boolean(), hour: z.number().int().min(0).max(23) }).partial(),
+  autoDispatch: z.object({ enabled: z.boolean(), waitMinutes: z.number().int().min(2).max(240) }).partial(),
   consent: z.boolean(),
 }).partial().strict();
 
@@ -71,7 +72,7 @@ exports.getSettings = async (req, res) => {
 exports.updateSettings = async (req, res) => {
   const parsed = settingsSchema.safeParse(req.body || {});
   if (!parsed.success) return res.status(400).json({ message: parsed.error.issues.map((issue) => `${issue.path.join('.') || 'settings'}: ${issue.message}`).join('; ') });
-  const { consent, permissions, digest, ...rest } = parsed.data;
+  const { consent, permissions, digest, autoDispatch, ...rest } = parsed.data;
   const company = await Company.findById(req.company._id).select('name aiSettings');
   const before = settingsView(company);
   if (rest.enabled && !company.aiSettings?.consentAt && !consent) {
@@ -79,6 +80,7 @@ exports.updateSettings = async (req, res) => {
   }
   Object.entries(rest).forEach(([key, value]) => company.set(`aiSettings.${key}`, value));
   if (digest) Object.entries(digest).forEach(([key, value]) => company.set(`aiSettings.digest.${key}`, value));
+  if (autoDispatch) Object.entries(autoDispatch).forEach(([key, value]) => company.set(`aiSettings.autoDispatch.${key}`, value));
   if (permissions) Object.entries(permissions).forEach(([key, value]) => company.set(`aiSettings.permissions.${key}`, value));
   if (consent && !company.aiSettings?.consentAt) company.set('aiSettings.consentAt', new Date());
   company.set('aiSettings.updatedBy', req.user._id);

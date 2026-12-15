@@ -2,8 +2,10 @@
 //
 //   open      booking gets a unique paisa amount (base + 0.01..0.99) and a dynamic QR, 30-minute window
 //   evidence  a bank alert arrives on the webhook and/or the customer submits a TID / screenshot
-//   verify    a Super Admin is asked first; if none is online, or none acts within
-//             HUMAN_REVIEW_TIMEOUT_SECONDS, the rule-based AI verifier decides
+//   verify    the business the customer booked with is asked first; if nobody from it
+//             is online, or nobody acts within HUMAN_REVIEW_TIMEOUT_SECONDS, the
+//             rule-based AI verifier decides. The Super Admin only gets the receipt
+//             (the permanent ledger row); it never approves or rejects.
 //   fulfil    approved -> booking confirmed for the business + a permanent ledger row
 //
 // The AI verifier is deterministic on purpose (no model call): approving money
@@ -197,9 +199,15 @@ async function submitProof(booking, { tid, screenshotUrl, note }, env = process.
   return startVerification(booking, 'customer_proof', env);
 }
 
-/** Human first: notify online Super Admins and wait; nobody online -> AI verifier now. */
+/** People from this business with the workspace open (0 when sockets are off). */
+async function companyOnline(booking) {
+  const companyId = booking.company?._id || booking.company;
+  try { return Number(await require('../realtime/presence').onlineCount(companyId)) || 0; } catch { return 0; }
+}
+
+/** Business first: tell its open workspace and wait; nobody online -> AI verifier now. */
 async function startVerification(booking, trigger, env = process.env) {
-  const online = (() => { try { return socket().adminOnlineCount(); } catch { return 0; } })();
+  const online = await companyOnline(booking);
   booking.raast.state = 'AWAITING_VERIFICATION';
   booking.raast.submittedAt = new Date();
   booking.raast.verificationDeadlineAt = new Date(Date.now() + settings(env).reviewSeconds * 1000);
@@ -207,7 +215,8 @@ async function startVerification(booking, trigger, env = process.env) {
   await booking.save();
   if (online > 0) {
     emit(booking, 'payment:needs-review', { trigger, deadline: booking.raast.verificationDeadlineAt, reviewers: online });
-    return { booking, decision: { waitingFor: 'HUMAN_ADMIN', reviewers: online } };
+    await notify({ recipientCompany: booking.company?._id || booking.company, title: 'Payment to check', message: `${booking.customerName} says they paid ${pkr(booking.raast.payableAmount)} for ${booking.reference}. Check it and approve or reject.`, type: 'payment', referenceId: booking.reference, link: '/company/payments' });
+    return { booking, decision: { waitingFor: 'COMPANY', reviewers: online } };
   }
   const decision = await aiVerify(booking);
   return { booking: decision.booking, decision: decision.result };
@@ -269,7 +278,7 @@ async function aiVerify(booking) {
   return { booking, result };
 }
 
-/** Human reviewer missed the deadline: the AI verifier takes over. */
+/** The business missed the deadline: the AI verifier takes over. */
 async function escalateOverdue(now = new Date()) {
   const overdue = await Booking.find({ 'raast.state': 'AWAITING_VERIFICATION', 'raast.verificationDeadlineAt': { $lte: now } }).limit(100);
   for (const booking of overdue) {
@@ -301,7 +310,10 @@ async function fulfil(bookingId, verdict) {
       'raast.senderInfo': verdict.senderInfo || null,
       'raast.serviceDeliveredAt': now,
       paymentStatus: 'paid',
-    }, $push: { statusHistory: { status: 'Pending', at: now, byRole: verdict.verifiedByType === 'AI_AGENT' ? 'system' : 'super-admin', note: `Payment verified by ${verdict.verifiedByType === 'AI_AGENT' ? 'AI verifier' : 'Super Admin'}` } } },
+    } },
+    // No statusHistory entry here: the job status does not change (it is still
+    // Pending), so a second "Requested" row on the customer's timeline was noise.
+    // The payment itself is recorded on booking.raast and in the ledger.
     { new: true },
   ).populate('company', 'name');
   if (!booking) {
@@ -332,11 +344,11 @@ async function fulfil(bookingId, verdict) {
       paymentChannel: ['RAAST', 'JAZZCASH', 'EASYPAISA', 'BANK_IBFT'].includes(verdict.channel) ? verdict.channel : 'UNKNOWN',
       tid: verdict.tid ? String(verdict.tid).toUpperCase() : null,
       senderAccountInfo: verdict.senderInfo || null,
-      paymentReceivedTranscript: `${transcript?.rawTranscript || '(No bank alert: verified by a Super Admin from the customer proof.)'}${verdict.adminNote ? `\n\n--- Admin note ---\n${verdict.adminNote}` : ''}${proofNotes}`,
+      paymentReceivedTranscript: `${transcript?.rawTranscript || '(No bank alert: verified by the business from the customer proof.)'}${verdict.adminNote ? `\n\n--- Business note ---\n${verdict.adminNote}` : ''}${proofNotes}`,
       userProofUrl: booking.raast.proof?.screenshotUrl || null,
       userProofTid: booking.raast.proof?.tid || null,
       verifiedByType: verdict.verifiedByType,
-      verifiedBy: verdict.verifiedByType === 'AI_AGENT' ? 'AI_AGENT (Auto-Fallback)' : `HUMAN_ADMIN (${verdict.adminEmail || verdict.verifiedById})`,
+      verifiedBy: verdict.verifiedByType === 'AI_AGENT' ? 'AI_AGENT (Auto-Fallback)' : `COMPANY (${booking.company.name} · ${verdict.adminEmail || verdict.verifiedById})`,
       aiConfidenceScore: verdict.verifiedByType === 'AI_AGENT' ? verdict.confidence : null,
       aiReasoning: verdict.verifiedByType === 'AI_AGENT' ? verdict.reasoning : null,
       serviceStatus: 'DELIVERED: booking confirmed and released to the business',
@@ -367,14 +379,14 @@ async function fulfil(bookingId, verdict) {
   return { ok: true, booking, entry };
 }
 
-/** Super Admin approves (optionally with the amount / TID they checked themselves). */
-async function adminApprove(bookingId, admin, { receivedAmount, tid, channel, note } = {}) {
-  const booking = await Booking.findById(bookingId);
+/** The business approves its own booking's payment (with the amount / TID it checked). */
+async function companyApprove(bookingId, companyId, member, { receivedAmount, tid, channel, note } = {}) {
+  const booking = await Booking.findOne({ _id: bookingId, company: companyId });
   if (!booking || !booking.raast?.state) return { ok: false, reason: 'not_found' };
   const amount = receivedAmount !== undefined && receivedAmount !== '' ? money(receivedAmount) : money(booking.raast.receivedAmount ?? booking.raast.payableAmount);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'bad_amount' };
   return fulfil(booking._id, {
-    verifiedByType: 'HUMAN_ADMIN', verifiedById: String(admin._id), adminEmail: admin.email,
+    verifiedByType: 'COMPANY', verifiedById: String(member._id), adminEmail: member.email,
     receivedAmount: amount,
     tid: (tid && String(tid).trim()) || booking.raast.tid || booking.raast.proof?.tid || null,
     channel: channel || booking.raast.channel || 'UNKNOWN',
@@ -383,10 +395,10 @@ async function adminApprove(bookingId, admin, { receivedAmount, tid, channel, no
   });
 }
 
-async function adminReject(bookingId, admin, reason) {
+async function companyReject(bookingId, companyId, member, reason) {
   const booking = await Booking.findOneAndUpdate(
-    { _id: bookingId, 'raast.state': { $in: VERIFIABLE } },
-    { $set: { 'raast.state': 'REJECTED', 'raast.rejectedReason': String(reason || 'Payment could not be confirmed').slice(0, 300), paymentStatus: 'failed', 'raast.verifiedById': String(admin._id) } },
+    { _id: bookingId, company: companyId, 'raast.state': { $in: VERIFIABLE } },
+    { $set: { 'raast.state': 'REJECTED', 'raast.rejectedReason': String(reason || 'Payment could not be confirmed').slice(0, 300), paymentStatus: 'failed', 'raast.verifiedById': String(member._id) } },
     { new: true },
   );
   if (!booking) return { ok: false };
@@ -408,5 +420,5 @@ function startPaymentSweeper(intervalMs = 15_000) {
 
 module.exports = {
   paymentBlocks, ACTIVE, AI_VERIFIER_ID, AI_MIN_CONFIDENCE, settings, fallbackDetails, needsPrepayment, uniqueAmount, openPayment, paymentView,
-  expireStale, ingestTranscript, submitProof, startVerification, evaluate, aiVerify, escalateOverdue, fulfil, adminApprove, adminReject, startPaymentSweeper,
+  expireStale, ingestTranscript, submitProof, startVerification, evaluate, aiVerify, escalateOverdue, fulfil, companyApprove, companyReject, companyOnline, startPaymentSweeper,
 };

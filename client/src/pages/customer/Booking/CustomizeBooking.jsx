@@ -45,7 +45,7 @@ const LOCATION_HELP = {
     text: 'Your browser did not ask because location is blocked here (or the pop-up was closed a few times, so it stopped asking).',
     steps: [
       'Click the icon at the left of the address bar (the lock or the settings icon next to the web address).',
-      'Find "Location", set it to "Allow" (or click "Reset permission").',
+      'Find "Location", set it to "Allow" (or click "Reset permission"). If the site is not in the blocked list, the browser blocked it by itself after the pop-up was closed 3 times: use "Reset permissions" there (Edge: edge://settings/content/all, Chrome: chrome://settings/content/all, find this site, Reset/Clear).',
       'Reload the page and press "Use my location" again.',
       'On Windows, also check Settings > Privacy & security > Location: "Location services" and "Let desktop apps access your location" must be on.',
     ],

@@ -32,6 +32,7 @@ export const ROUTES = {
   companyCustomers: '/company/customers',
   companyAnalytics: '/company/analytics',
   companyPayouts: '/company/payouts',
+  companyPayments: '/company/payments',
   companyChat: '/company/chat',
   companyAi: '/company/ai',
   companyTeam: '/company/team',

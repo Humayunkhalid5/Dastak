@@ -348,6 +348,7 @@
 [data-theme='dark'] .map-pin--destination .map-pin__body { background: rgb(var(--accent)); color: #04121a; }
 .map-pin--destination .map-pin__pulse, .map-pin--me .map-pin__pulse { display: none; }
 .map-pin--me .map-pin__body { background: rgb(var(--success)); width: 26px; height: 26px; }
+.map-pin--business .map-pin__body, .map-pin--business .map-pin__pulse { background: rgb(var(--brand)); }
 .map-pin--me .map-pin__body .material-symbols-outlined { font-size: 14px; }
 @keyframes pin-pulse { from { transform: scale(.7); opacity: .45; } to { transform: scale(1.5); opacity: 0; } }
 

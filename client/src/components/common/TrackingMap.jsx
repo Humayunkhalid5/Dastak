@@ -15,7 +15,7 @@ const pin = (kind, icon) => L.divIcon({
  * Leaflet map showing staff position, destination and (optionally) the
  * customer's own location. Markers move in place; the map is created once.
  */
-export default function TrackingMap({ staff, destination, me, className = '', fitKey }) {
+export default function TrackingMap({ staff, destination, me, business, className = '', fitKey }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layers = useRef({});
@@ -49,21 +49,23 @@ export default function TrackingMap({ staff, destination, me, className = '', fi
     const a = place('staff', staff, 'staff', 'engineering', 'Assigned staff');
     const b = place('destination', destination, 'destination', 'home_pin', destination?.label || 'Service address');
     const c = place('me', me, 'me', 'person_pin_circle', 'You are here');
+    const d = place('business', business, 'business', 'storefront', business?.label || 'Business');
 
-    const line = [a, b].filter(Boolean);
+    // Route: staff -> address while someone travels; otherwise business -> you.
+    const line = a && b ? [a, b] : [d, c || b].filter(Boolean);
     if (line.length === 2) {
       if (layers.current.route) layers.current.route.setLatLngs(line);
       else layers.current.route = L.polyline(line, { color: `rgb(${getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '37 99 235'})`, weight: 4, opacity: 0.8, dashArray: '8 10', lineCap: 'round' }).addTo(map);
     } else { layers.current.route?.remove(); delete layers.current.route; }
 
-    const points = [a, b, c].filter(Boolean);
+    const points = [a, b, c, d].filter(Boolean);
     const key = fitKey ?? points.map((p) => p.map((n) => n.toFixed(3)).join(',')).join('|');
     if (points.length && fitted.current !== key) {
       if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [60, 60], maxZoom: 15 });
       else map.setView(points[0], 13);
       fitted.current = key;
     }
-  }, [staff, destination, me, fitKey]);
+  }, [staff, destination, me, business, fitKey]);
 
   return <div ref={containerRef} className={`h-full w-full ${className}`} />;
 }

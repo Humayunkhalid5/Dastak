@@ -128,7 +128,7 @@ function LiveTracking() {
           </div>
           <LifecycleRail status={status} fulfillment={mode} />
           <ol className="grid gap-3">
-            {[...(tracking.statusHistory || [])].reverse().map((entry, index) => (
+            {[...(tracking.statusHistory || [])].filter((entry, i, all) => i === 0 || all[i - 1].status !== entry.status).reverse().map((entry, index) => (
               <li key={`${entry.status}-${entry.at}-${index}`} className="flex items-center gap-3 text-[13.5px]">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${index === 0 ? 'bg-brand' : 'bg-line-strong'}`} />
                 <span className="font-medium">{statusLabel(entry.status, mode)}</span>
@@ -136,6 +136,18 @@ function LiveTracking() {
               </li>
             ))}
           </ol>
+          {status !== 'Cancelled' && (
+            <div className="grid gap-2">
+              <div className="relative h-[300px] overflow-hidden rounded-2xl border border-line">
+                <TrackingMap business={tracking.business} me={me} fitKey={`${bookingId}:${Boolean(me)}`} />
+              </div>
+              <p className="text-[12.5px] text-subtle">
+                {mode === 'remote'
+                  ? `${tracking.company?.name || 'The business'} works on this online, so nobody travels. The map shows where the business is${me ? ' and where you are' : ''}; the status above updates live.`
+                  : `${tracking.company?.name || 'The business'}${me ? ' and your current location' : ''} on the map.`}
+              </p>
+            </div>
+          )}
         </section>
       ) : (
       <section className="card relative overflow-hidden p-0">

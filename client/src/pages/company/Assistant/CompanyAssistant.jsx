@@ -42,6 +42,7 @@ function SettingsTab({ data }) {
   const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setPermission = (key, value) => setDraft((current) => ({ ...current, permissions: { ...current.permissions, [key]: value } }));
   const setDigest = (key, value) => setDraft((current) => ({ ...current, digest: { ...current.digest, [key]: value } }));
+  const setAutoDispatch = (key, value) => setDraft((current) => ({ ...current, autoDispatch: { ...current.autoDispatch, [key]: value } }));
   const setHour = (day, key, value) => set('businessHours', draft.businessHours.map((row) => (row.day === day ? { ...row, [key]: value } : row)));
 
   const save = async (event) => {
@@ -57,6 +58,7 @@ function SettingsTab({ data }) {
         permissions: draft.permissions || {}, answerWhilePending: Boolean(draft.answerWhilePending),
         handoffTopics: String(Array.isArray(draft.handoffTopics) ? draft.handoffTopics.join(',') : draft.handoffTopics || '').split(',').map((topic) => topic.trim()).filter(Boolean),
         digest: { enabled: Boolean(draft.digest?.enabled), email: Boolean(draft.digest?.email), hour: Number(draft.digest?.hour ?? 8) },
+        autoDispatch: { enabled: draft.autoDispatch?.enabled !== false, waitMinutes: Math.min(240, Math.max(2, Number(draft.autoDispatch?.waitMinutes ?? 10) || 10)) },
         ...(consent && !data.settings.consentAt ? { consent: true } : {}),
       };
       const result = await api.put(SETTINGS, body);
@@ -140,6 +142,14 @@ function SettingsTab({ data }) {
           <Toggle checked={draft.digest?.enabled} onChange={(value) => setDigest('enabled', value)} label="Send me a daily digest" />
           <Toggle checked={draft.digest?.email} onChange={(value) => setDigest('email', value)} disabled={!draft.digest?.enabled} label="Also by email" hint="Needs email set up on the server" />
           <Field label="Send at (hour)"><input className="input" type="number" min={0} max={23} value={draft.digest?.hour ?? 8} onChange={(event) => setDigest('hour', event.target.value)} /></Field>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-header"><div><h2 className="card-title">AI auto-dispatch</h2><p className="text-[12.5px] text-subtle">When nobody from your team is available (you set Away, nobody has the workspace open, or you are closed), the AI gives a waiting job to the technician whose skills fit it best, and tells the customer. If nobody fits, it only notifies you.</p></div></div>
+        <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+          <Toggle checked={draft.autoDispatch?.enabled !== false} onChange={(value) => setAutoDispatch('enabled', value)} label="Let the AI assign jobs when the team is away" />
+          <Field label="Wait this many minutes first"><input className="input" type="number" min={2} max={240} value={draft.autoDispatch?.waitMinutes ?? 10} disabled={draft.autoDispatch?.enabled === false} onChange={(event) => setAutoDispatch('waitMinutes', event.target.value)} /></Field>
         </div>
       </section>
 

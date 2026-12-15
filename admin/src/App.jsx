@@ -42,7 +42,7 @@ const DESCRIPTIONS = {
   companies: 'Every registered company and its approval state',
   removal: 'Control portal access and marketplace visibility',
   bookings: 'All jobs across the platform',
-  paychecks: 'Raast payments waiting for a person, and bank alerts that matched no booking',
+  paychecks: 'Read-only: Raast payments waiting at each business, and bank alerts that matched no booking',
   paylogs: 'Payment & Fulfillment Logs: every verified booking payment, permanent',
   payouts: 'What each business is owed, commission, and every payout sent',
   payments: 'Recorded revenue and the payment ledger',
@@ -749,13 +749,28 @@ function Users({ data, mutate }) {
   );
 }
 
-function Support({ data, mutate }) {
+function Support({ data, mutate, api, toast, reload }) {
   const [open, setOpen] = useState(null);
+  const [replying, setReplying] = useState(null);
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const emailOf = (request) => request?.contactEmail || request?.createdBy?.email || '';
+  const replyProblem = reply.trim().length < 2 || !/\p{L}{2}/u.test(reply) ? 'Write a reply first' : reply.length > 4000 ? 'Keep the reply under 4,000 characters' : '';
+  const send = async (resolveAfter) => {
+    setBusy(true);
+    try {
+      const result = await api(`/support/${replying._id}/reply`, { method: 'POST', body: JSON.stringify({ message: reply.trim() }) });
+      if (resolveAfter) await api(`/support/${replying._id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'resolved' }) });
+      toast(result.delivered ? `Reply emailed to ${emailOf(replying)}${resolveAfter ? ' and marked resolved' : ''}` : `${result.notice}${resolveAfter ? '. Marked resolved' : ''}`);
+      setReplying(null);
+      reload();
+    } catch (error) { toast(error.message, 'error'); } finally { setBusy(false); }
+  };
   return (
     <>
       <DataTable
         title="Support requests"
-        subtitle="From the website contact form and signed-in users."
+        subtitle="From the website contact form and signed-in users. Replies are emailed to the sender."
         headers={['Subject', 'From', 'Message', 'Status', 'Received', '']}
         rows={data.requests || []}
         searchKeys={(request) => [request.subject, request.message, request.contactName, request.contactEmail, request.createdBy?.name]}
@@ -763,20 +778,42 @@ function Support({ data, mutate }) {
         emptyIcon="support_agent"
         renderRow={(request) => (
           <tr key={request._id}>
-            <td><b>{request.subject}</b><small>{request.topic}</small></td>
-            <td>{request.createdBy?.name || request.contactName || '—'}<small>{request.createdBy?.email || request.contactEmail}</small></td>
+            <td><b>{request.subject}</b>{request.replies?.length ? <small>{request.replies.length} repl{request.replies.length === 1 ? 'y' : 'ies'} sent · last {date(request.replies[request.replies.length - 1].sentAt)}</small> : <small>No reply yet</small>}</td>
+            <td>{request.createdBy?.name || request.contactName || '—'}<small>{emailOf(request)}</small></td>
             <td className="wrap"><button type="button" className="btn btn-ghost btn-sm" style={{ height: 'auto', padding: 0, textAlign: 'left', whiteSpace: 'normal', fontWeight: 400 }} onClick={() => setOpen(request)}>{String(request.message).slice(0, 120)}{String(request.message).length > 120 ? '…' : ''}</button></td>
             <td><Status value={request.status} /></td>
             <td className="date">{date(request.createdAt)}</td>
             <td><div className="actions">
-              {(request.createdBy?.email || request.contactEmail) && <a className="btn btn-secondary btn-sm" href={`mailto:${request.createdBy?.email || request.contactEmail}?subject=${encodeURIComponent(`Re: ${request.subject}`)}`}><Icon name="reply" />Reply</a>}
-              <button type="button" className={`btn btn-sm ${request.status === 'open' ? 'btn-success' : 'btn-secondary'}`} onClick={() => mutate(`/support/${request._id}/status`, { status: request.status === 'open' ? 'resolved' : 'open' }, null)}>{request.status === 'open' ? 'Resolve' : 'Reopen'}</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setReply(''); setReplying(request); }}><Icon name="reply" />Reply</button>
+              <button type="button" className={`btn btn-sm ${request.status === 'open' ? 'btn-success' : 'btn-secondary'}`} onClick={() => mutate(`/support/${request._id}/status`, { status: request.status === 'open' ? 'resolved' : 'open' }, null)}>{request.status === 'open' ? 'Mark resolved' : 'Reopen'}</button>
             </div></td>
           </tr>
         )}
       />
-      <Modal open={Boolean(open)} onClose={() => setOpen(null)} title={open?.subject} description={`${open?.createdBy?.name || open?.contactName || ''} · ${open?.createdBy?.email || open?.contactEmail || ''}`}>
+      <Modal open={Boolean(open)} onClose={() => setOpen(null)} title={open?.subject} description={`${open?.createdBy?.name || open?.contactName || ''} · ${emailOf(open)}`}>
         <p style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>{open?.message}</p>
+        {(open?.replies || []).map((item) => (
+          <div key={item._id || item.sentAt} style={{ marginTop: 12, padding: 12, borderRadius: 12, border: '1px solid rgb(var(--line))' }}>
+            <small className="subtle">{item.delivered === false ? 'Reply saved (email not sent)' : `Reply emailed to ${item.to}`} · {date(item.sentAt)}</small>
+            <p style={{ whiteSpace: 'pre-line', margin: '6px 0 0' }}>{item.message}</p>
+          </div>
+        ))}
+      </Modal>
+      <Modal
+        open={Boolean(replying)}
+        onClose={() => setReplying(null)}
+        title={`Reply to ${replying?.createdBy?.name || replying?.contactName || 'sender'}`}
+        description={emailOf(replying) ? `Emailed to ${emailOf(replying)} when email is set up; always saved here` : 'Saved on this message (no email address to send to)'}
+        footer={<>
+          <button type="button" className="btn btn-ghost" onClick={() => setReplying(null)}>Cancel</button>
+          <button type="button" className="btn btn-secondary" disabled={busy || Boolean(replyProblem)} onClick={() => send(false)}>{busy ? 'Sending…' : 'Send reply'}</button>
+          {replying?.status === 'open' && <button type="button" className="btn btn-success" disabled={busy || Boolean(replyProblem)} onClick={() => send(true)}>{busy ? 'Sending…' : 'Send and mark resolved'}</button>}
+        </>}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <pre className="transcript" style={{ whiteSpace: 'pre-wrap' }}>{replying?.message}</pre>
+          <label className="field"><span className="label">Your reply</span><textarea className="textarea" rows={6} maxLength={4000} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write your answer. It is emailed to the sender." />{reply && replyProblem ? <small style={{ color: 'rgb(var(--danger))' }}>{replyProblem}</small> : null}</label>
+        </div>
       </Modal>
     </>
   );
@@ -840,7 +877,7 @@ const EXPORTS = [
   ['payments', 'payments', 'Payments', '/payments', 'payments', [['Payment', (r) => r.reference], ['Booking', (r) => r.booking?.reference], ['Company', (r) => r.company?.name], ['Customer', (r) => r.customer?.name], ['Method', (r) => r.method], ['Status', (r) => r.status], ['Amount', (r) => r.amount], ['Recorded', (r) => r.recordedAt]]],
   ['reviews', 'star', 'Reviews', '/reviews', 'reviews', [['Rating', (r) => r.rating], ['Company', (r) => r.company?.name], ['Customer', (r) => r.customer?.name], ['Comment', (r) => r.comment], ['Published', (r) => r.published], ['Created', (r) => r.createdAt]]],
   ['users', 'group', 'Users', '/users', 'users', [['Name', (r) => r.name], ['Email', (r) => r.email], ['Role', (r) => r.role], ['Status', (r) => r.status], ['Last sign-in', (r) => r.lastLoginAt], ['Created', (r) => r.createdAt]]],
-  ['support', 'support_agent', 'Support requests', '/support', 'requests', [['Name', (r) => r.contactName || r.createdBy?.name], ['Email', (r) => r.contactEmail || r.createdBy?.email], ['Topic', (r) => r.topic], ['Subject', (r) => r.subject], ['Message', (r) => r.message], ['Status', (r) => r.status], ['Created', (r) => r.createdAt]]],
+  ['support', 'support_agent', 'Support requests', '/support', 'requests', [['Name', (r) => r.contactName || r.createdBy?.name], ['Email', (r) => r.contactEmail || r.createdBy?.email], ['Subject', (r) => r.subject], ['Message', (r) => r.message], ['Status', (r) => r.status], ['Created', (r) => r.createdAt]]],
 ];
 
 function Reports({ data }) {
@@ -1109,7 +1146,7 @@ function Console({ user, setUser }) {
       case 'paylogs': return <PaymentLogs data={data} api={api} toast={toast} tick={payTick} />;
       case 'reviews': return <Reviews data={data} />;
       case 'users': return <Users data={data} mutate={mutate} />;
-      case 'support': return <Support data={data} mutate={mutate} />;
+      case 'support': return <Support data={data} mutate={mutate} api={api} toast={toast} reload={() => load('support', true)} />;
       case 'ai': return <AiConsole data={data} api={api} toast={toast} reload={() => load('ai', true)} />;
       case 'health': return <Health data={data} />;
       case 'settings': return <Settings user={user} onUpdate={setUser} />;
@@ -1163,7 +1200,7 @@ function Console({ user, setUser }) {
           <button type="button" className="btn btn-ghost btn-icon" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme"><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} /></button>
           <NotificationBell go={setSection} items={[
             ['approval', 'Registration requests', pendingCount, 'requests'],
-            ['fact_check', 'Payments to check', paymentChecks, 'paychecks'],
+            ['fact_check', 'Payments waiting at businesses', paymentChecks, 'paychecks'],
             ['support_agent', 'Open support tickets', openTickets, 'support'],
           ]} />
           <button type="button" className="topbar-avatar" onClick={() => setSection('settings')} title={user.name} aria-label="Security settings">{initials(user.name)}</button>

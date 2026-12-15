@@ -87,8 +87,6 @@ test('specialists and customers are refused with a bad phone, name or email befo
     [technicians.createTechnician, { name: '123', phone: '03001234567' }],
     [technicians.createTechnician, { name: 'Ali Khan', email: 'nope' }],
     [technicians.createTechnician, { name: 'Ali Khan', experienceYears: -2 }],
-    [customers.createCustomer, { name: 'Sara Ahmed', phone: '03001' }],
-    [customers.createCustomer, { name: 'Sara Ahmed', email: 'x@' }],
     [require('../src/controllers/serviceController').createService, { name: '123', category: 'Digital Service', price: 100 }],
     [require('../src/controllers/serviceController').createService, { name: 'Website design', category: 'Digital Service', price: -5 }],
     [require('../src/controllers/serviceController').createService, { name: 'Website design', category: '@@', price: 100 }],

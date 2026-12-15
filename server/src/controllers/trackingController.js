@@ -11,7 +11,7 @@ function filterFor(req) {
 exports.getTracking = async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, ...filterFor(req) })
     .populate('technician', 'name phone avatar status currentLocation')
-    .populate('company', 'name city location phone')
+    .populate('company', 'name city location phone locationCoordinates')
     .select('reference status tracking technician vehicle company customer location serviceSnapshot pricing paymentMethod paymentStatus scheduledAt statusHistory notes updatedAt fulfillment quantity')
     .lean();
   if (!booking) return res.status(404).json({ message: 'Booking not found' });
@@ -24,8 +24,14 @@ exports.getTracking = async (req, res) => {
   const origin = Number.isFinite(Number(booking.tracking?.lat)) && Number.isFinite(Number(booking.tracking?.lng))
     ? { lat: Number(booking.tracking.lat), lng: Number(booking.tracking.lng), label: 'Technician current location' }
     : offsetCoords(destination);
+  // Where the business is: its saved map point, else its city.
+  const [bizLng, bizLat] = booking.company?.locationCoordinates?.coordinates || [];
+  const business = Number.isFinite(Number(bizLat)) && Number.isFinite(Number(bizLng))
+    ? { lat: Number(bizLat), lng: Number(bizLng), label: booking.company?.name || 'Business' }
+    : coordsForLocation(booking.company?.location || booking.company?.city, booking.company?.name || 'Business');
   return res.json({
     tracking: {
+      business,
       ...booking.tracking,
       lat: origin.lat,
       lng: origin.lng,
